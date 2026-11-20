@@ -1,0 +1,622 @@
+const state = {
+  inboxes: [],
+  activeInbox: "info",
+  folder: "inbox",
+  threads: [],
+  selectedThreadId: null,
+  selectedThread: null,
+  loading: false,
+  search: "",
+  searchTimer: null
+};
+
+const $ = (selector) => document.querySelector(selector);
+
+const elements = {
+  loginScreen: $("#login-screen"),
+  appShell: $("#app-shell"),
+  loginForm: $("#login-form"),
+  loginPassword: $("#login-password"),
+  loginError: $("#login-error"),
+  inboxNav: $("#inbox-nav"),
+  threadList: $("#thread-list"),
+  listTitle: $("#list-title"),
+  threadTotal: $("#thread-total"),
+  messagePane: $("#message-pane"),
+  searchInput: $("#search-input"),
+  clearSearch: $("#clear-search"),
+  composeModal: $("#compose-modal"),
+  composeForm: $("#compose-form"),
+  composeFrom: $("#compose-from"),
+  toast: $("#toast"),
+  connectionStatus: $("#connection-status")
+};
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
+}
+
+function formatDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const sameDay = date.toDateString() === now.toDateString();
+  return new Intl.DateTimeFormat("es-PA", sameDay
+    ? { hour: "2-digit", minute: "2-digit" }
+    : { day: "2-digit", month: "short" }
+  ).format(date);
+}
+
+function formatFullDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("es-PA", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(date);
+}
+
+function senderName(value) {
+  const raw = String(value || "Remitente desconocido");
+  const match = raw.match(/^"?([^"<]+)"?\s*</);
+  return (match ? match[1] : raw).trim();
+}
+
+function initials(value) {
+  const name = senderName(value).replace(/<.*>/, "").trim();
+  const words = name.split(/\s+/).filter(Boolean);
+  return (words.length > 1
+    ? words[0][0] + words[1][0]
+    : (words[0] || "?").slice(0, 2)
+  ).toUpperCase();
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+
+  if (response.status === 401) {
+    showLogin("Tu sesión expiró. Inicia sesión otra vez.");
+    throw new Error(data.error || "Sesión no válida.");
+  }
+
+  if (!response.ok) {
+    throw new Error(data.error || "No se pudo completar la solicitud.");
+  }
+
+  return data;
+}
+
+function showLogin(message = "") {
+  elements.appShell.classList.add("hidden");
+  elements.loginScreen.classList.remove("hidden");
+  elements.loginError.textContent = message;
+  elements.loginPassword.value = "";
+  window.clearInterval(window.mailRefreshTimer);
+}
+
+function showApp() {
+  elements.loginScreen.classList.add("hidden");
+  elements.appShell.classList.remove("hidden");
+}
+
+function showToast(message, isError = false) {
+  elements.toast.textContent = message;
+  elements.toast.classList.toggle("error", isError);
+  elements.toast.classList.add("visible");
+  window.clearTimeout(window.toastTimer);
+  window.toastTimer = window.setTimeout(() => {
+    elements.toast.classList.remove("visible");
+  }, 3000);
+}
+
+function setLoading(isLoading) {
+  state.loading = isLoading;
+  elements.connectionStatus.classList.toggle("busy", isLoading);
+}
+
+function activeInbox() {
+  return state.inboxes.find((inbox) => inbox.key === state.activeInbox);
+}
+
+function renderInboxNav() {
+  elements.inboxNav.innerHTML = state.inboxes.map((inbox) => {
+    const active = inbox.key === state.activeInbox;
+    const initialsText = inbox.email.split("@")[0].slice(0, 2).toUpperCase();
+    return `
+      <button class="inbox-item ${active ? "active" : ""}" data-inbox="${escapeHtml(inbox.key)}" type="button">
+        <span class="inbox-avatar">${escapeHtml(initialsText)}</span>
+        <span class="inbox-copy">
+          <strong>${escapeHtml(inbox.name)}</strong>
+          <small>${escapeHtml(inbox.email)}</small>
+        </span>
+        <span class="inbox-arrow">›</span>
+      </button>
+    `;
+  }).join("");
+
+  elements.composeFrom.innerHTML = state.inboxes.map((inbox) =>
+    `<option value="${escapeHtml(inbox.key)}">${escapeHtml(inbox.email)}</option>`
+  ).join("");
+  elements.composeFrom.value = state.activeInbox;
+}
+
+function folderTitle(folder) {
+  return {
+    inbox: "Recibidos",
+    sent: "Enviados",
+    archive: "Archivados",
+    spam: "Spam",
+    trash: "Papelera"
+  }[folder] || "Recibidos";
+}
+
+function setFolder(folder) {
+  state.folder = folder;
+  state.selectedThreadId = null;
+  state.selectedThread = null;
+
+  document.querySelectorAll(".folder-button").forEach((button) => {
+    button.classList.toggle("active", button.dataset.folder === folder);
+  });
+
+  elements.listTitle.textContent = folderTitle(folder);
+  renderEmptyMessage();
+  refreshThreads();
+}
+
+function renderEmptyMessage() {
+  elements.messagePane.innerHTML = `
+    <div class="empty-message">
+      <div class="empty-icon">✉</div>
+      <h2>Tu correo, en un solo lugar</h2>
+      <p>Selecciona una conversación para leerla o redacta un mensaje nuevo.</p>
+    </div>
+  `;
+}
+
+function threadSender(thread) {
+  return thread.from || thread.last_email?.from || thread.sender || thread.latest_email?.from || "Remitente desconocido";
+}
+
+function threadSubject(thread) {
+  return thread.subject || thread.last_email?.subject || thread.latest_email?.subject || "(Sin asunto)";
+}
+
+function threadPreview(thread) {
+  const source = thread.preview || thread.snippet || thread.last_email?.text || thread.latest_email?.text || "";
+  return String(source).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function threadDate(thread) {
+  return thread.received_at || thread.last_received_at || thread.updated_at || thread.last_email?.received_at || thread.latest_email?.received_at;
+}
+
+function renderThreads() {
+  const inbox = activeInbox();
+  elements.threadTotal.textContent = state.threads.length
+    ? state.threads.length + (state.threads.length === 1 ? " mensaje" : " mensajes")
+    : "";
+
+  if (!state.threads.length) {
+    elements.threadList.innerHTML = `
+      <div class="list-empty">
+        <span class="list-empty-icon">✉</span>
+        <strong>${state.search ? "No encontramos resultados" : "Todavía no hay mensajes"}</strong>
+        <p>${state.search ? "Prueba con otro término de búsqueda." : "Los mensajes que lleguen a " + escapeHtml(inbox?.email || "tu cuenta") + " aparecerán aquí."}</p>
+      </div>
+    `;
+    return;
+  }
+
+  elements.threadList.innerHTML = state.threads.map((thread) => {
+    const id = thread.id || thread.thread_id;
+    const unread = thread.read === false;
+    const selected = id === state.selectedThreadId;
+    const sender = threadSender(thread);
+    const subject = threadSubject(thread);
+    const preview = threadPreview(thread);
+    return `
+      <button class="thread-row ${unread ? "unread" : ""} ${selected ? "selected" : ""}" data-thread="${escapeHtml(id)}" type="button">
+        <span class="sender-avatar">${escapeHtml(initials(sender))}</span>
+        <span class="thread-content">
+          <span class="thread-topline">
+            <strong>${escapeHtml(senderName(sender))}</strong>
+            <time>${escapeHtml(formatDate(threadDate(thread)))}</time>
+          </span>
+          <span class="thread-subject">${escapeHtml(subject)}</span>
+          <span class="thread-preview">${escapeHtml(preview || "Abrir conversación")}</span>
+        </span>
+        ${unread ? '<span class="unread-dot" aria-label="No leído"></span>' : ""}
+      </button>
+    `;
+  }).join("");
+}
+
+async function refreshThreads() {
+  const inbox = activeInbox();
+  if (!inbox) return;
+
+  setLoading(true);
+  try {
+    const query = new URLSearchParams({ folder: state.folder });
+    if (state.search) query.set("q", state.search);
+
+    const path = state.search
+      ? "/api/inboxes/" + inbox.key + "/search?" + query.toString()
+      : "/api/inboxes/" + inbox.key + "/threads?" + query.toString();
+
+    const result = await api(path);
+    state.threads = result.data || [];
+    renderThreads();
+    elements.connectionStatus.classList.remove("offline");
+    elements.connectionStatus.innerHTML = "<i></i> Conectado";
+
+    if (state.selectedThreadId && !state.threads.some((thread) =>
+      (thread.id || thread.thread_id) === state.selectedThreadId
+    )) {
+      state.selectedThreadId = null;
+      state.selectedThread = null;
+      renderEmptyMessage();
+    } else if (state.selectedThreadId) {
+      const stillSelected = elements.threadList.querySelector('[data-thread="' + CSS.escape(state.selectedThreadId) + '"]');
+      if (stillSelected) stillSelected.classList.add("selected");
+    }
+  } catch (error) {
+    elements.threadList.innerHTML = '<div class="list-empty"><strong>No se pudo cargar el correo</strong><p>' + escapeHtml(error.message) + '</p></div>';
+    elements.connectionStatus.classList.add("offline");
+    elements.connectionStatus.innerHTML = "<i></i> Sin conexión";
+  } finally {
+    setLoading(false);
+  }
+}
+
+function emailDocument(html) {
+  const safeStyle = "<style>body{font-family:Arial,sans-serif;color:#222;line-height:1.55;font-size:14px;margin:18px;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}a{color:#1769d2}</style>";
+  const csp = '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; font-src data:; form-action &#39;none&#39;; base-uri &#39;none&#39;">';
+  return '<!doctype html><html><head><meta charset="utf-8">' + csp + safeStyle + '</head><body>' + html + '</body></html>';
+}
+
+function messageBody(message) {
+  if (message.html) {
+    return '<iframe class="email-frame" sandbox="" title="Contenido del correo" srcdoc="' +
+      escapeHtml(emailDocument(message.html)).replace(/&#039;/g, "&#39;") + '"></iframe>';
+  }
+  return '<div class="plain-message">' + escapeHtml(message.text || "Este mensaje no contiene texto visible.") + '</div>';
+}
+
+function renderThread(detail) {
+  state.selectedThread = detail;
+  const inbox = activeInbox();
+  const thread = detail.thread || {};
+  const messages = detail.emails || [];
+  const subject = thread.subject || messages[messages.length - 1]?.subject || "(Sin asunto)";
+  const latest = messages[messages.length - 1];
+
+  elements.messagePane.innerHTML = `
+    <div class="message-toolbar">
+      <button id="back-to-list" class="icon-button mobile-only" type="button" aria-label="Volver">←</button>
+      <div class="message-actions">
+        <button class="text-action" data-action="archive" type="button">Archivar</button>
+        <button class="text-action" data-action="spam" type="button">Marcar spam</button>
+        <button class="text-action danger-text" data-action="trash" type="button">Eliminar</button>
+      </div>
+    </div>
+    <div class="conversation-heading">
+      <div class="conversation-title-wrap">
+        <h1>${escapeHtml(subject)}</h1>
+        <span class="conversation-account">${escapeHtml(inbox?.email || "")}</span>
+      </div>
+      <span class="conversation-date">${escapeHtml(formatFullDate(thread.received_at || latest?.received_at))}</span>
+    </div>
+    <div class="messages">
+      ${messages.map((message) => `
+        <article class="email-message">
+          <div class="email-message-header">
+            <span class="sender-avatar message-avatar">${escapeHtml(initials(message.from))}</span>
+            <div class="email-sender">
+              <strong>${escapeHtml(senderName(message.from))}</strong>
+              <span>${escapeHtml(message.from || "")}</span>
+            </div>
+            <time>${escapeHtml(formatFullDate(message.received_at))}</time>
+          </div>
+          <div class="email-recipients">
+            <span>Para: ${escapeHtml((message.to || []).join(", ") || inbox?.email || "")}</span>
+          </div>
+          <div class="email-body">${messageBody(message)}</div>
+          ${message.attachments?.length ? `
+            <div class="attachments">
+              ${message.attachments.map((file) => `<span class="attachment-chip">▧ ${escapeHtml(file.filename || "Archivo adjunto")}</span>`).join("")}
+            </div>
+          ` : ""}
+        </article>
+      `).join("")}
+    </div>
+    <form id="reply-form" class="reply-composer">
+      <div class="reply-heading">
+        <strong>Responder</strong>
+        <span>Desde ${escapeHtml(inbox?.email || "")}</span>
+      </div>
+      <textarea name="body" rows="5" placeholder="Escribe tu respuesta…" required></textarea>
+      <div class="reply-footer">
+        <label class="reply-all-label"><input type="checkbox" name="replyAll"> Responder a todos</label>
+        <button class="button button-primary" type="submit" ${latest ? "" : "disabled"}>Enviar respuesta <span>↗</span></button>
+      </div>
+      <p class="form-error" id="reply-error" role="alert"></p>
+    </form>
+  `;
+
+  $("#back-to-list")?.addEventListener("click", () => {
+    elements.appShell.classList.remove("show-message-mobile");
+  });
+
+  $("#reply-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!latest) return;
+    const form = event.currentTarget;
+    const body = new FormData(form);
+    const text = String(body.get("body") || "").trim();
+    const errorNode = $("#reply-error");
+    const button = form.querySelector('button[type="submit"]');
+    if (!text) return;
+    button.disabled = true;
+    button.textContent = "Enviando…";
+
+    try {
+      await api(
+        "/api/inboxes/" + inbox.key + "/threads/" + thread.id + "/reply/" + latest.id,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            text,
+            replyAll: body.get("replyAll") === "on"
+          })
+        }
+      );
+      showToast("Respuesta enviada.");
+      await openThread(thread.id);
+      await refreshThreads();
+    } catch (error) {
+      errorNode.textContent = error.message;
+      button.disabled = false;
+      button.textContent = "Enviar respuesta ↗";
+    }
+  });
+
+  elements.appShell.classList.add("show-message-mobile");
+}
+
+async function openThread(threadId) {
+  const inbox = activeInbox();
+  if (!inbox) return;
+  state.selectedThreadId = threadId;
+  renderThreads();
+  elements.messagePane.innerHTML = '<div class="loading-state message-loading">Abriendo conversación…</div>';
+
+  try {
+    const detail = await api("/api/inboxes/" + inbox.key + "/threads/" + threadId);
+    renderThread(detail);
+
+    if (detail.thread?.read === false) {
+      await api("/api/inboxes/" + inbox.key + "/threads/" + threadId, {
+        method: "PATCH",
+        body: JSON.stringify({ read: true })
+      });
+      await refreshThreads();
+      const selected = elements.threadList.querySelector('[data-thread="' + CSS.escape(threadId) + '"]');
+      selected?.classList.add("selected");
+    }
+  } catch (error) {
+    elements.messagePane.innerHTML = '<div class="list-empty"><strong>No se pudo abrir el mensaje</strong><p>' + escapeHtml(error.message) + '</p></div>';
+  }
+}
+
+async function updateThread(action) {
+  const inbox = activeInbox();
+  const threadId = state.selectedThreadId;
+  if (!inbox || !threadId) return;
+
+  const changes = action === "read"
+    ? { read: true }
+    : action === "unread"
+      ? { read: false }
+      : { folder: action };
+
+  try {
+    await api("/api/inboxes/" + inbox.key + "/threads/" + threadId, {
+      method: "PATCH",
+      body: JSON.stringify(changes)
+    });
+    showToast(action === "trash" ? "Mensaje eliminado." : "Conversación actualizada.");
+    state.selectedThreadId = null;
+    state.selectedThread = null;
+    renderEmptyMessage();
+    await refreshThreads();
+  } catch (error) {
+    showToast(error.message, true);
+  }
+}
+
+function openCompose() {
+  elements.composeFrom.value = state.activeInbox;
+  $("#compose-to").value = "";
+  $("#compose-subject").value = "";
+  $("#compose-body").value = "";
+  $("#compose-error").textContent = "";
+  elements.composeModal.classList.remove("hidden");
+  window.setTimeout(() => $("#compose-to").focus(), 50);
+}
+
+function closeCompose() {
+  elements.composeModal.classList.add("hidden");
+}
+
+async function submitCompose(event) {
+  event.preventDefault();
+  const form = new FormData(elements.composeForm);
+  const key = String(form.get("from") || state.activeInbox);
+  const button = elements.composeForm.querySelector('button[type="submit"]');
+
+  const payload = {
+    to: String(form.get("to") || "").trim(),
+    subject: String(form.get("subject") || "").trim(),
+    text: String(form.get("body") || "").trim()
+  };
+
+  button.disabled = true;
+  button.textContent = "Enviando…";
+  $("#compose-error").textContent = "";
+
+  try {
+    await api("/api/inboxes/" + key + "/send", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    closeCompose();
+    state.activeInbox = key;
+    renderInboxNav();
+    showToast("Correo enviado.");
+    await refreshThreads();
+  } catch (error) {
+    $("#compose-error").textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Enviar correo ↗";
+  }
+}
+
+async function initialize() {
+  try {
+    const session = await api("/api/session");
+    if (!session.authenticated) {
+      showLogin();
+      return;
+    }
+
+    await startApp();
+  } catch {
+    showLogin();
+  }
+}
+
+async function startApp() {
+  showApp();
+  const result = await api("/api/inboxes");
+  state.inboxes = result.data || [];
+  renderInboxNav();
+  await refreshThreads();
+
+  window.clearInterval(window.mailRefreshTimer);
+  window.mailRefreshTimer = window.setInterval(() => {
+    if (!document.hidden && !elements.appShell.classList.contains("hidden")) {
+      refreshThreads();
+    }
+  }, 60000);
+}
+
+elements.loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = elements.loginForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "Verificando…";
+  elements.loginError.textContent = "";
+
+  try {
+    await api("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ password: elements.loginPassword.value })
+    });
+    await startApp();
+  } catch (error) {
+    elements.loginError.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Entrar";
+  }
+});
+
+elements.inboxNav.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-inbox]");
+  if (!button) return;
+  state.activeInbox = button.dataset.inbox;
+  state.selectedThreadId = null;
+  state.selectedThread = null;
+  state.search = "";
+  elements.searchInput.value = "";
+  elements.clearSearch.classList.add("hidden");
+  renderInboxNav();
+  renderEmptyMessage();
+  await refreshThreads();
+  elements.appShell.classList.remove("show-message-mobile");
+});
+
+document.querySelectorAll(".folder-button").forEach((button) => {
+  button.addEventListener("click", () => {
+    elements.appShell.classList.remove("show-message-mobile");
+    setFolder(button.dataset.folder);
+  });
+});
+
+elements.threadList.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-thread]");
+  if (button) openThread(button.dataset.thread);
+});
+
+elements.messagePane.addEventListener("click", (event) => {
+  const action = event.target.closest("[data-action]")?.dataset.action;
+  if (action) updateThread(action);
+});
+
+elements.searchInput.addEventListener("input", () => {
+  state.search = elements.searchInput.value.trim();
+  elements.clearSearch.classList.toggle("hidden", !state.search);
+  window.clearTimeout(state.searchTimer);
+  state.searchTimer = window.setTimeout(refreshThreads, 350);
+});
+
+elements.clearSearch.addEventListener("click", () => {
+  elements.searchInput.value = "";
+  state.search = "";
+  elements.clearSearch.classList.add("hidden");
+  refreshThreads();
+});
+
+$("#refresh-button").addEventListener("click", refreshThreads);
+$("#compose-button").addEventListener("click", openCompose);
+$("#compose-form").addEventListener("submit", submitCompose);
+
+document.querySelectorAll("[data-close-compose]").forEach((button) => {
+  button.addEventListener("click", closeCompose);
+});
+
+$("#logout-button").addEventListener("click", async () => {
+  try {
+    await api("/api/logout", { method: "POST", body: "{}" });
+  } catch {
+    // The cookie is cleared on the server when the logout call succeeds.
+  }
+  showLogin();
+});
+
+initialize();
