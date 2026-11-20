@@ -7,7 +7,9 @@ const state = {
   selectedThread: null,
   loading: false,
   search: "",
-  searchTimer: null
+  searchTimer: null,
+  activeDraftId: null,
+  originalDraftText: ""
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -165,6 +167,7 @@ function renderInboxNav() {
 function folderTitle(folder) {
   return {
     inbox: "Recibidos",
+    drafts: "Borradores",
     sent: "Enviados",
     archive: "Archivados",
     spam: "Spam",
@@ -215,8 +218,9 @@ function threadDate(thread) {
 
 function renderThreads() {
   const inbox = activeInbox();
+  const isDrafts = state.folder === "drafts";
   elements.threadTotal.textContent = state.threads.length
-    ? state.threads.length + (state.threads.length === 1 ? " mensaje" : " mensajes")
+    ? state.threads.length + (isDrafts ? (state.threads.length === 1 ? " borrador" : " borradores") : (state.threads.length === 1 ? " mensaje" : " mensajes"))
     : "";
   const unreadCount = state.threads.filter((thread) => thread.read === false).length;
   $("#unread-count").textContent = unreadCount ? String(unreadCount) : "";
@@ -225,10 +229,32 @@ function renderThreads() {
     elements.threadList.innerHTML = `
       <div class="list-empty">
         <span class="list-empty-icon">✉</span>
-        <strong>${state.search ? "No encontramos resultados" : "Todavía no hay mensajes"}</strong>
-        <p>${state.search ? "Prueba con otro término de búsqueda." : "Los mensajes que lleguen a " + escapeHtml(inbox?.email || "tu cuenta") + " aparecerán aquí."}</p>
+        <strong>${state.search ? "No encontramos resultados" : (isDrafts ? "No hay borradores" : "Todavía no hay mensajes")}</strong>
+        <p>${state.search ? "Prueba con otro término de búsqueda." : (isDrafts ? "Los borradores que prepares aparecerán aquí." : "Los mensajes que lleguen a " + escapeHtml(inbox?.email || "tu cuenta") + " aparecerán aquí.")}</p>
       </div>
     `;
+    return;
+  }
+
+  if (isDrafts) {
+    elements.threadList.innerHTML = state.threads.map((draft) => {
+      const id = draft.id || draft.draft_id;
+      const recipients = Array.isArray(draft.to) ? draft.to.join(", ") : (draft.to || "Sin destinatario");
+      const preview = draft.text || draft.subject || "Borrador sin contenido";
+      return `
+        <button class="thread-row" data-draft="${escapeHtml(id)}" type="button">
+          <span class="sender-avatar">${escapeHtml(initials(recipients))}</span>
+          <span class="thread-content">
+            <span class="thread-topline">
+              <strong>${escapeHtml(recipients)}</strong>
+              <time>${escapeHtml(formatDate(draft.updated_at || draft.created_at))}</time>
+            </span>
+            <span class="thread-subject">${escapeHtml(draft.subject || "(Sin asunto)")}</span>
+            <span class="thread-preview">${escapeHtml(preview).slice(0, 220)}</span>
+          </span>
+        </button>
+      `;
+    }).join("");
     return;
   }
 
@@ -262,14 +288,17 @@ async function refreshThreads() {
 
   setLoading(true);
   try {
-    const query = new URLSearchParams({ folder: state.folder });
-    if (state.search) query.set("q", state.search);
-
-    const path = state.search
-      ? "/api/inboxes/" + inbox.key + "/search?" + query.toString()
-      : "/api/inboxes/" + inbox.key + "/threads?" + query.toString();
-
-    const result = await api(path);
+    let result;
+    if (state.folder === "drafts") {
+      result = await api("/api/inboxes/" + inbox.key + "/drafts");
+    } else {
+      const query = new URLSearchParams({ folder: state.folder });
+      if (state.search) query.set("q", state.search);
+      const path = state.search
+        ? "/api/inboxes/" + inbox.key + "/search?" + query.toString()
+        : "/api/inboxes/" + inbox.key + "/threads?" + query.toString();
+      result = await api(path);
+    }
     state.threads = result.data || [];
     renderThreads();
     elements.connectionStatus.classList.remove("offline");
@@ -461,6 +490,11 @@ async function updateThread(action) {
 }
 
 function openCompose() {
+  state.activeDraftId = null;
+  state.originalDraftText = "";
+  elements.composeFrom.disabled = false;
+  $("#compose-title").textContent = "Redactar correo";
+  $("#compose-save").hidden = true;
   elements.composeFrom.value = state.activeInbox;
   $("#compose-to").value = "";
   $("#compose-subject").value = "";
@@ -472,14 +506,95 @@ function openCompose() {
 
 function closeCompose() {
   elements.composeModal.classList.add("hidden");
+  elements.composeFrom.disabled = false;
+}
+
+function plainTextFromHtml(value) {
+  const holder = document.createElement("div");
+  holder.innerHTML = String(value || "");
+  return holder.textContent || holder.innerText || "";
+}
+
+function draftHtmlFromText(value) {
+  const body = escapeHtml(value).replace(/\n/g, "<br>");
+  return '<div style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7">' +
+    '<div style="border-bottom:2px solid #111;padding:0 0 14px;margin-bottom:22px"><strong>RenovaH2O</strong><br><span style="color:#777;font-size:11px">Hidrolavado comercial y residencial</span></div>' +
+    '<div>' + body + '</div>' +
+    '<div style="border-top:1px solid #e5e5e5;margin-top:24px;padding-top:15px;color:#666;font-size:11px">Panamá · +507 6351-8111 · <a href="https://renovah2o.com">www.RenovaH2O.com</a></div>' +
+    '</div>';
+}
+
+async function openDraft(draftId) {
+  const key = state.activeInbox;
+  const result = await api("/api/inboxes/" + key + "/drafts/" + encodeURIComponent(draftId));
+  const draft = result.data || result;
+  state.activeDraftId = draft.id || draftId;
+  state.originalDraftText = String(draft.text || plainTextFromHtml(draft.html) || "");
+  elements.composeFrom.value = key;
+  elements.composeFrom.disabled = true;
+  $("#compose-title").textContent = "Borrador de correo";
+  $("#compose-to").value = Array.isArray(draft.to) ? draft.to.join(", ") : (draft.to || "");
+  $("#compose-subject").value = draft.subject || "";
+  $("#compose-body").value = state.originalDraftText;
+  $("#compose-error").textContent = "";
+  $("#compose-save").hidden = false;
+  elements.composeModal.classList.remove("hidden");
+  window.setTimeout(() => $("#compose-to").focus(), 50);
+}
+
+async function openDraftFromLocation() {
+  const params = new URLSearchParams(window.location.search);
+  const draftId = params.get("draft");
+  if (!draftId) return;
+  const inboxKey = params.get("inbox") || "ordenes";
+  if (!state.inboxes.some((inbox) => inbox.key === inboxKey)) {
+    showToast("No encontramos la bandeja del borrador.", true);
+    return;
+  }
+  state.activeInbox = inboxKey;
+  state.folder = "drafts";
+  state.search = "";
+  elements.searchInput.value = "";
+  elements.clearSearch.classList.add("hidden");
+  renderInboxNav();
+  document.querySelectorAll(".folder-button").forEach((button) => {
+    button.classList.toggle("active", button.dataset.folder === "drafts");
+  });
+  elements.listTitle.textContent = folderTitle("drafts");
+  history.replaceState({}, "", window.location.pathname);
+  await refreshThreads();
+  try {
+    await openDraft(draftId);
+  } catch (error) {
+    showToast("No se pudo abrir el borrador: " + error.message, true);
+  }
+}
+
+async function saveCurrentDraft(showMessage = true) {
+  if (!state.activeDraftId) return;
+  const to = $("#compose-to").value.trim();
+  const subject = $("#compose-subject").value.trim();
+  const text = $("#compose-body").value.trim();
+  if (!to || !subject || !text) throw new Error("Completa destinatario, asunto y mensaje.");
+  const update = { to: to.split(",").map((value) => value.trim()).filter(Boolean), subject };
+  if (text !== state.originalDraftText) {
+    update.text = text;
+    update.html = draftHtmlFromText(text);
+  }
+  await api("/api/inboxes/" + state.activeInbox + "/drafts/" + state.activeDraftId, {
+    method: "PATCH",
+    body: JSON.stringify(update)
+  });
+  state.originalDraftText = text;
+  if (showMessage) showToast("Borrador guardado.");
+  await refreshThreads();
 }
 
 async function submitCompose(event) {
   event.preventDefault();
   const form = new FormData(elements.composeForm);
-  const key = String(form.get("from") || state.activeInbox);
+  const key = state.activeInbox;
   const button = elements.composeForm.querySelector('button[type="submit"]');
-
   const payload = {
     to: String(form.get("to") || "").trim(),
     subject: String(form.get("subject") || "").trim(),
@@ -491,15 +606,30 @@ async function submitCompose(event) {
   $("#compose-error").textContent = "";
 
   try {
-    await api("/api/inboxes/" + key + "/send", {
-      method: "POST",
-      body: JSON.stringify(payload)
-    });
-    closeCompose();
-    state.activeInbox = key;
-    renderInboxNav();
-    showToast("Correo enviado.");
-    await refreshThreads();
+    if (state.activeDraftId) {
+      await saveCurrentDraft(false);
+      await api("/api/inboxes/" + key + "/drafts/" + state.activeDraftId + "/send", {
+        method: "POST",
+        body: "{}"
+      });
+      state.activeDraftId = null;
+      closeCompose();
+      state.folder = "sent";
+      document.querySelectorAll(".folder-button").forEach((item) => {
+        item.classList.toggle("active", item.dataset.folder === "sent");
+      });
+      elements.listTitle.textContent = folderTitle("sent");
+      showToast("Correo enviado desde " + (activeInbox()?.email || key) + ".");
+      await refreshThreads();
+    } else {
+      await api("/api/inboxes/" + key + "/send", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      closeCompose();
+      showToast("Correo enviado.");
+      await refreshThreads();
+    }
   } catch (error) {
     $("#compose-error").textContent = error.message;
   } finally {
@@ -528,6 +658,7 @@ async function startApp() {
   state.inboxes = result.data || [];
   renderInboxNav();
   await refreshThreads();
+  await openDraftFromLocation();
 
   window.clearInterval(window.mailRefreshTimer);
   window.mailRefreshTimer = window.setInterval(() => {
@@ -581,6 +712,11 @@ document.querySelectorAll(".folder-button").forEach((button) => {
 });
 
 elements.threadList.addEventListener("click", (event) => {
+  const draftButton = event.target.closest("[data-draft]");
+  if (draftButton) {
+    openDraft(draftButton.dataset.draft).catch((error) => showToast(error.message, true));
+    return;
+  }
   const button = event.target.closest("[data-thread]");
   if (button) openThread(button.dataset.thread);
 });
@@ -607,6 +743,17 @@ elements.clearSearch.addEventListener("click", () => {
 $("#refresh-button").addEventListener("click", refreshThreads);
 $("#compose-button").addEventListener("click", openCompose);
 $("#compose-form").addEventListener("submit", submitCompose);
+$("#compose-save").addEventListener("click", async () => {
+  const button = $("#compose-save");
+  button.disabled = true;
+  try {
+    await saveCurrentDraft(true);
+  } catch (error) {
+    $("#compose-error").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 document.querySelectorAll("[data-close-compose]").forEach((button) => {
   button.addEventListener("click", closeCompose);
