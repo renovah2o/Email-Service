@@ -4,6 +4,9 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-19",
   "workers_dev": true,
+  "routes": [
+    { "pattern": "mail.renovah2o.com", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
