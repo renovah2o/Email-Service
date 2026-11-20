@@ -15,7 +15,7 @@
   "vars": {
     "GMAIL_FORWARD": "renovah2o@gmail.com",
     "RECEIVER_INFO": "a350cdd4@trenoiltel.resend.app",
-    "RECEIVER_ESTIMACIONES": "5ce363e6@trenoiltel.resend.app",
+    "RECEIVER_JULIAN": "0fded94a@trenoiltel.resend.app",
     "RECEIVER_ORDENES": "2268e48a@trenoiltel.resend.app"
   },
   "observability": {
