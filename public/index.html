@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#111111">
+  <title>RenovaH2O Mail</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="brand-mark">R</div>
+      <p class="eyebrow">RENOVAH2O</p>
+      <h1>Correo profesional</h1>
+      <p class="muted">Inicia sesión para acceder a las bandejas de tu dominio.</p>
+      <form id="login-form">
+        <label for="login-password">Contraseña de acceso</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        <button class="button button-primary full-width" type="submit">Entrar</button>
+        <p id="login-error" class="form-error" role="alert"></p>
+      </form>
+      <p class="login-foot">mail.renovah2o.com</p>
+    </div>
+  </div>
+
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark small">R</div>
+        <div>
+          <strong>RenovaH2O</strong>
+          <span>Mail</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="connection-status" class="connection-status"><i></i> Conectado</span>
+        <button id="refresh-button" class="icon-button" type="button" title="Actualizar" aria-label="Actualizar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>
+        </button>
+        <button id="compose-button" class="button button-primary" type="button">Redactar <span>＋</span></button>
+        <button id="logout-button" class="icon-button" type="button" title="Cerrar sesión" aria-label="Cerrar sesión">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 4v16"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-label">CUENTAS</div>
+        <nav id="inbox-nav" class="inbox-nav" aria-label="Cuentas de correo"></nav>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-label">CARPETAS</div>
+        <nav class="folder-nav" aria-label="Carpetas">
+          <button class="folder-button active" data-folder="inbox" type="button">
+            <span class="folder-icon">▣</span><span>Recibidos</span><span id="unread-count" class="count"></span>
+          </button>
+          <button class="folder-button" data-folder="sent" type="button">
+            <span class="folder-icon">↗</span><span>Enviados</span>
+          </button>
+          <button class="folder-button" data-folder="archive" type="button">
+            <span class="folder-icon">▤</span><span>Archivados</span>
+          </button>
+          <button class="folder-button" data-folder="spam" type="button">
+            <span class="folder-icon">!</span><span>Spam</span>
+          </button>
+          <button class="folder-button" data-folder="trash" type="button">
+            <span class="folder-icon">⌫</span><span>Papelera</span>
+          </button>
+        </nav>
+        <div class="sidebar-bottom">
+          <span class="secure-dot"></span>
+          <span>Conexión protegida</span>
+        </div>
+      </aside>
+
+      <section id="thread-list-pane" class="thread-list-pane">
+        <div class="list-heading">
+          <div>
+            <p class="eyebrow">BANDEJA</p>
+            <h1 id="list-title">Recibidos</h1>
+          </div>
+          <span id="thread-total" class="muted small-text"></span>
+        </div>
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+          <input id="search-input" type="search" placeholder="Buscar correos..." autocomplete="off">
+          <button id="clear-search" type="button" aria-label="Limpiar búsqueda" class="clear-search hidden">×</button>
+        </div>
+        <div id="thread-list" class="thread-list" aria-live="polite">
+          <div class="loading-state">Cargando mensajes…</div>
+        </div>
+        <div id="list-footer" class="list-footer"></div>
+      </section>
+
+      <main id="message-pane" class="message-pane">
+        <div class="empty-message">
+          <div class="empty-icon">✉</div>
+          <h2>Tu correo, en un solo lugar</h2>
+          <p>Selecciona una conversación para leerla o redacta un mensaje nuevo.</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="compose-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="compose-title">
+    <div class="modal-backdrop" data-close-compose></div>
+    <section class="compose-card">
+      <header class="compose-header">
+        <div>
+          <p class="eyebrow">NUEVO MENSAJE</p>
+          <h2 id="compose-title">Redactar correo</h2>
+        </div>
+        <button class="icon-button" type="button" data-close-compose aria-label="Cerrar">×</button>
+      </header>
+      <form id="compose-form">
+        <label for="compose-from">Enviar desde</label>
+        <select id="compose-from" name="from"></select>
+        <label for="compose-to">Para</label>
+        <input id="compose-to" name="to" type="email" placeholder="cliente@correo.com" required>
+        <label for="compose-subject">Asunto</label>
+        <input id="compose-subject" name="subject" type="text" maxlength="2000" required>
+        <label for="compose-body">Mensaje</label>
+        <textarea id="compose-body" name="body" rows="10" required></textarea>
+        <p id="compose-error" class="form-error" role="alert"></p>
+        <div class="compose-actions">
+          <span class="muted small-text">El mensaje saldrá desde la dirección seleccionada.</span>
+          <button class="button button-primary" type="submit">Enviar correo <span>↗</span></button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
