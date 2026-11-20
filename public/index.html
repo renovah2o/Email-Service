@@ -58,6 +58,9 @@
           <button class="folder-button active" data-folder="inbox" type="button">
             <span class="folder-icon">▣</span><span>Recibidos</span><span id="unread-count" class="count"></span>
           </button>
+          <button class="folder-button" data-folder="drafts" type="button">
+            <span class="folder-icon">✎</span><span>Borradores</span>
+          </button>
           <button class="folder-button" data-folder="sent" type="button">
             <span class="folder-icon">↗</span><span>Enviados</span>
           </button>
@@ -128,6 +131,7 @@
         <p id="compose-error" class="form-error" role="alert"></p>
         <div class="compose-actions">
           <span class="muted small-text">El mensaje saldrá desde la dirección seleccionada.</span>
+          <button id="compose-save" class="button" type="button" hidden>Guardar borrador</button>
           <button class="button button-primary" type="submit">Enviar correo <span>↗</span></button>
         </div>
       </form>
