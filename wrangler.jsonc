@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "renovah2o-mail",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-19",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "GMAIL_FORWARD": "renovah2o@gmail.com",
+    "RECEIVER_INFO": "a350cdd4@trenoiltel.resend.app",
+    "RECEIVER_ESTIMACIONES": "5ce363e6@trenoiltel.resend.app",
+    "RECEIVER_ORDENES": "2268e48a@trenoiltel.resend.app"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
