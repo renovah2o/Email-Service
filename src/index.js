@@ -372,6 +372,46 @@ async function handleApi(request, env) {
       return json(result);
     }
 
+    if (parts.length === 4 && parts[3] === "drafts" && method === "GET") {
+      const result = await resendRequest(env, "/inboxes/" + inbox.id + "/drafts?limit=100");
+      return json(result);
+    }
+
+    if (parts.length === 5 && parts[3] === "drafts" && method === "GET") {
+      const draftId = parts[4];
+      const result = await resendRequest(env, "/inboxes/" + inbox.id + "/drafts/" + draftId);
+      return json(result);
+    }
+
+    if (parts.length === 5 && parts[3] === "drafts" && method === "PATCH") {
+      if (!sameOrigin(request)) return json({ error: "Origen no permitido." }, 403);
+      const draftId = parts[4];
+      const body = await parseBody(request);
+      const update = {};
+      if (Array.isArray(body.to)) update.to = body.to;
+      if (typeof body.subject === "string") update.subject = body.subject;
+      if (typeof body.text === "string") update.text = body.text;
+      if (typeof body.html === "string") update.html = body.html;
+      if (!Object.keys(update).length) return json({ error: "No hay cambios válidos para guardar." }, 400);
+      const result = await resendRequest(env, "/inboxes/" + inbox.id + "/drafts/" + draftId, {
+        method: "PATCH",
+        body: update,
+        idempotencyKey: crypto.randomUUID()
+      });
+      return json(result);
+    }
+
+    if (parts.length === 6 && parts[3] === "drafts" && parts[5] === "send" && method === "POST") {
+      if (!sameOrigin(request)) return json({ error: "Origen no permitido." }, 403);
+      const draftId = parts[4];
+      const result = await resendRequest(
+        env,
+        "/inboxes/" + inbox.id + "/drafts/" + draftId + "/send",
+        { method: "POST", body: {}, idempotencyKey: crypto.randomUUID() }
+      );
+      return json(result);
+    }
+
     if (parts.length === 4 && parts[3] === "send" && method === "POST") {
       if (!sameOrigin(request)) return json({ error: "Origen no permitido." }, 403);
 
