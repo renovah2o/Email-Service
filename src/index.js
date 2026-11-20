@@ -11,12 +11,12 @@ const INBOXES = {
     name: "Clientes",
     description: "Consultas generales y clientes"
   },
-  estimaciones: {
-    key: "estimaciones",
-    id: "26f952a1-b943-42a2-b877-1868cfa29720",
-    email: "estimaciones@renovah2o.com",
-    name: "Estimaciones",
-    description: "Solicitudes y seguimiento de estimaciones"
+  julian: {
+    key: "julian",
+    id: "2fbd37c1-2df6-4191-8fb3-40e6e31450ef",
+    email: "julian@renovah2o.com",
+    name: "Julian",
+    description: "Bandeja personal de Julian"
   },
   ordenes: {
     key: "ordenes",
@@ -467,7 +467,7 @@ export default {
 
     const resendTargets = {
       "info@renovah2o.com": env.RECEIVER_INFO,
-      "estimaciones@renovah2o.com": env.RECEIVER_ESTIMACIONES,
+      "julian@renovah2o.com": env.RECEIVER_JULIAN,
       "ordenes@renovah2o.com": env.RECEIVER_ORDENES
     };
 
