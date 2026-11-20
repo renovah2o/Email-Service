@@ -2,7 +2,17 @@
 
 Correo web privado para `renovah2o.com`. Usa Resend Inboxes para guardar conversaciones y enviar/responder mensajes, y Cloudflare Email Routing para mantener una copia en Gmail.
 
-> **Estado:** primera versión de la aplicación guardada en GitHub. Todavía no está publicada ni recibe el correo real del dominio. La regla actual de Cloudflare sigue enviando todos los mensajes a Gmail.
+## Estado actual
+
+- Worker `renovah2o-mail` publicado en Cloudflare.
+- Dominio personalizado `mail.renovah2o.com` asociado al Worker.
+- Las tres direcciones técnicas de Resend están verificadas como destinos de Cloudflare.
+- La regla catch-all de Cloudflare ya envía los mensajes al Worker.
+- El Worker distribuye cada mensaje a Gmail y a la bandeja correspondiente de Resend.
+- Los registros MX de Cloudflare se mantienen sin cambios.
+- La interfaz está publicada dentro del Worker.
+
+Falta añadir dos secretos para habilitar el inicio de sesión y las operaciones de bandeja desde el sitio: `RESEND_API_KEY` y `MAIL_APP_PASSWORD`.
 
 ## Cuentas
 
@@ -10,61 +20,71 @@ Correo web privado para `renovah2o.com`. Usa Resend Inboxes para guardar convers
 - `estimaciones@renovah2o.com` — solicitudes de estimaciones.
 - `ordenes@renovah2o.com` — órdenes y facturación.
 
-Los identificadores y direcciones técnicas de Resend están en `src/index.js` y `wrangler.jsonc`.
-
-## Cómo funcionará
+## Arquitectura
 
 1. Cloudflare Email Routing recibe los mensajes del dominio.
-2. Un Worker reenvía una copia a `renovah2o@gmail.com` y otra a la bandeja correspondiente de Resend.
-3. La aplicación de `mail.renovah2o.com` consulta Resend desde el servidor y muestra las conversaciones.
+2. Un Worker reenvía una copia a `renovah2o@gmail.com` y otra a la dirección técnica de Resend que corresponde a la cuenta destino.
+3. `mail.renovah2o.com` consulta Resend desde el Worker y muestra las conversaciones.
 4. Los mensajes nuevos y las respuestas salen por Resend, desde la dirección de la bandeja seleccionada.
 
-No se necesita un VPS. El sitio y el procesamiento se ejecutan en Cloudflare Workers.
+No se necesita un VPS.
 
-## Secretos que se configuran en Cloudflare
+## Secretos pendientes
 
-Después de desplegar el Worker, configura estos tres secretos en Cloudflare > Workers & Pages > renovah2o-mail > Settings > Variables and Secrets:
+En Cloudflare abre:
 
-- `RESEND_API_KEY`: una API key de Resend con acceso completo. La lectura y administración de Inbox threads requieren una clave de acceso completo; una clave limitada a envío no basta.
-- `MAIL_APP_PASSWORD`: contraseña privada para abrir el sitio.
-- `SESSION_SECRET`: cadena aleatoria larga para firmar las sesiones.
+**Workers & Pages → renovah2o-mail → Settings → Variables and Secrets → Add**
 
-**Nunca** pongas estas claves en GitHub, en `wrangler.jsonc`, ni en el código del navegador. También puedes configurarlas desde la terminal con `npx wrangler secret put NOMBRE_DEL_SECRETO`.
+Añade los siguientes elementos como tipo **Secret**:
 
-## Publicar la aplicación
+### 1. `RESEND_API_KEY`
 
-En una computadora con Node.js instalado:
+- Crea una nueva clave en [Resend API Keys](https://resend.com/api-keys).
+- Elige permiso **Full Access**. La bandeja necesita leer hilos, mensajes y carpetas, además de enviar y responder; una clave solo de envío no es suficiente.
+- Pega el valor de la clave en el secreto de Cloudflare.
+- No la pongas en GitHub ni la compartas en chats.
 
-1. Descarga o clona este repositorio.
-2. En la carpeta del proyecto, ejecuta `npm install`.
-3. Ejecuta `npx wrangler login` y autoriza tu cuenta de Cloudflare.
-4. Crea los tres secretos indicados arriba.
-5. Ejecuta `npm run deploy`.
+### 2. `MAIL_APP_PASSWORD`
 
-La configuración de Wrangler prepara el subdominio `mail.renovah2o.com`.
+- Elige una contraseña fuerte para entrar a `mail.renovah2o.com`.
+- Guárdala en tu administrador de contraseñas.
+- Añádela como secreto de Cloudflare.
 
-## Activar la recepción en Cloudflare
+### Ya configurado: `SESSION_SECRET`
 
-Antes de cambiar el catch-all del dominio:
+La clave de sesión se creó y guardó directamente como secreto en Cloudflare. No necesitas añadirla ni copiarla.
 
-1. Verifica en Cloudflare las tres direcciones de recepción de Resend añadidas a Email Routing.
-2. Publica el Worker y comprueba que `https://mail.renovah2o.com/api/health` responda correctamente.
-3. En Cloudflare > Email Routing > Routing Rules, cambia la regla Catch-all para que envíe los mensajes al Worker `renovah2o-mail`.
-4. Envía correos de prueba a las tres direcciones y confirma que llegan tanto a Gmail como a la bandeja de Resend.
-5. Si las pruebas no salen bien, restaura la acción anterior de Catch-all: reenviar directamente a Gmail.
+Después de agregar los dos secretos pendientes, guarda y despliega los cambios del Worker.
 
-**No cambies los registros MX.** El MX actual de Cloudflare debe permanecer activo.
+## Prueba de correo
 
-## Qué incluye esta versión
+Envía un correo de prueba desde una cuenta externa a cada una:
+
+- `info@renovah2o.com`
+- `estimaciones@renovah2o.com`
+- `ordenes@renovah2o.com`
+
+Debe aparecer una copia en Gmail y otra en la bandeja de Resend correspondiente. El sitio consulta Resend para mostrar y responder los mensajes.
+
+## Funciones de la primera versión
 
 - Acceso privado con contraseña y sesión segura.
 - Tres cuentas de correo.
-- Bandejas de entrada, enviados, archivados, spam y papelera.
+- Recibidos, enviados, archivados, spam y papelera.
 - Búsqueda de conversaciones.
-- Lectura de mensajes en formato HTML aislado o texto.
+- Lectura de mensajes HTML aislados o texto.
 - Redacción de nuevos correos.
 - Respuestas y respuesta a todos.
 - Interfaz adaptable a computadoras y móviles.
-- Reenvío de entrada a Gmail y Resend desde el Worker.
+- Reenvío entrante a Gmail y Resend.
 
-La descarga de adjuntos, paginación avanzada, borradores visibles y controles multiusuario quedan para una siguiente iteración. Prueba el flujo con correos reales antes de considerarlo listo para producción.
+La descarga de adjuntos, paginación avanzada, borradores visibles y administración multiusuario quedan para una siguiente iteración. Prueba el flujo con correos reales antes de depender de él como única bandeja de trabajo.
+
+## Desarrollo local
+
+1. Clona el repositorio y ejecuta `npm install`.
+2. Ejecuta `npx wrangler login`.
+3. Configura los secretos en tu entorno local con `npx wrangler secret put NOMBRE`.
+4. Ejecuta `npm run dev` o `npm run deploy`.
+
+No guardes credenciales en archivos versionados.
