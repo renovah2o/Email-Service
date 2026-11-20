@@ -218,6 +218,8 @@ function renderThreads() {
   elements.threadTotal.textContent = state.threads.length
     ? state.threads.length + (state.threads.length === 1 ? " mensaje" : " mensajes")
     : "";
+  const unreadCount = state.threads.filter((thread) => thread.read === false).length;
+  $("#unread-count").textContent = unreadCount ? String(unreadCount) : "";
 
   if (!state.threads.length) {
     elements.threadList.innerHTML = `
@@ -342,7 +344,7 @@ function renderThread(detail) {
             <time>${escapeHtml(formatFullDate(message.received_at))}</time>
           </div>
           <div class="email-recipients">
-            <span>Para: ${escapeHtml((message.to || []).join(", ") || inbox?.email || "")}</span>
+            <span>Para: ${escapeHtml(Array.isArray(message.to) ? message.to.join(", ") : (message.to || inbox?.email || ""))}</span>
           </div>
           <div class="email-body">${messageBody(message)}</div>
           ${message.attachments?.length ? `
