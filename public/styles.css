@@ -256,6 +256,8 @@ button { cursor: pointer; }
 .empty-message h2 { margin: 0; color: #333; font-size: 17px; letter-spacing: -.03em; }
 .empty-message p { margin: 9px auto 0; font-size: 12px; line-height: 1.7; }
 .message-toolbar { min-height: 58px; display: flex; align-items: center; justify-content: flex-end; padding: 0 25px; border-bottom: 1px solid #eee; }
+#back-to-list { display: none; }
+.app-shell.show-message-mobile #back-to-list { display: inline-grid; }
 .message-actions { display: flex; align-items: center; gap: 7px; }
 .reply-action { color: #0071e3; font-weight: 700; }
 .reply-action:hover { background: rgba(0,113,227,.08); color: #005bb8; }
@@ -599,72 +601,3 @@ body.composing { overflow:hidden; }
   overflow: hidden;
 }
 
-
-/* Dedicated full-window message reader opened from the inbox list. */
-@media (min-width: 681px) {
-  .app-shell.message-window .workspace {
-    min-height: calc(100vh - 68px);
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .app-shell.message-window .sidebar,
-  .app-shell.message-window #thread-list-pane {
-    display: none;
-  }
-  .app-shell.message-window .message-pane {
-    display: block;
-    width: 100%;
-    height: calc(100vh - 68px);
-    min-height: 0;
-    overflow-y: auto;
-  }
-}
-.app-shell.message-window .message-toolbar {
-  justify-content: space-between;
-  padding-left: 18px;
-}
-.app-shell.message-window #back-to-list {
-  display: inline-grid;
-}
-.app-shell.message-window .messages {
-  padding-right: clamp(20px, 5vw, 72px);
-  padding-left: clamp(20px, 5vw, 72px);
-}
-.app-shell.message-window .conversation-heading {
-  padding-right: clamp(20px, 5vw, 72px);
-  padding-left: clamp(20px, 5vw, 72px);
-}
-@media (max-width: 680px) {
-  .app-shell.message-window .workspace {
-    min-height: calc(100vh - 60px);
-  }
-  .app-shell.message-window .sidebar,
-  .app-shell.message-window #thread-list-pane {
-    display: none;
-  }
-  .app-shell.message-window .message-pane {
-    position: static;
-    display: block;
-    width: 100%;
-    height: calc(100vh - 60px);
-  }
-  .app-shell.message-window #back-to-list {
-    display: inline-grid;
-  }
-}
-
-
-/* Standalone message reader: let the email content define the page height. */
-.app-shell.message-window {
-  min-height: 0;
-  height: auto;
-}
-.app-shell.message-window .workspace {
-  flex: 0 0 auto;
-  min-height: 0;
-  height: auto;
-}
-.app-shell.message-window .message-pane {
-  height: auto !important;
-  min-height: 0;
-  overflow: visible;
-}
