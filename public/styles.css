@@ -598,3 +598,56 @@ body.composing { overflow:hidden; }
   background: #fff;
   overflow: hidden;
 }
+
+
+/* Dedicated full-window message reader opened from the inbox list. */
+@media (min-width: 681px) {
+  .app-shell.message-window .workspace {
+    min-height: calc(100vh - 68px);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell.message-window .sidebar,
+  .app-shell.message-window #thread-list-pane {
+    display: none;
+  }
+  .app-shell.message-window .message-pane {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 68px);
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+.app-shell.message-window .message-toolbar {
+  justify-content: space-between;
+  padding-left: 18px;
+}
+.app-shell.message-window #back-to-list {
+  display: inline-grid;
+}
+.app-shell.message-window .messages {
+  padding-right: clamp(20px, 5vw, 72px);
+  padding-left: clamp(20px, 5vw, 72px);
+}
+.app-shell.message-window .conversation-heading {
+  padding-right: clamp(20px, 5vw, 72px);
+  padding-left: clamp(20px, 5vw, 72px);
+}
+@media (max-width: 680px) {
+  .app-shell.message-window .workspace {
+    min-height: calc(100vh - 60px);
+  }
+  .app-shell.message-window .sidebar,
+  .app-shell.message-window #thread-list-pane {
+    display: none;
+  }
+  .app-shell.message-window .message-pane {
+    position: static;
+    display: block;
+    width: 100%;
+    height: calc(100vh - 60px);
+  }
+  .app-shell.message-window #back-to-list {
+    display: inline-grid;
+  }
+}
