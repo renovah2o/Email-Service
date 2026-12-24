@@ -14,7 +14,7 @@
 
 * { box-sizing: border-box; }
 html, body { width: 100%; min-height: 100%; margin: 0; }
-body { background: #fff; color: var(--ink); font-size: 14px; }
+body { background: #f4f4f4; color: var(--ink); font-size: 14px; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 .hidden { display: none !important; }
@@ -603,22 +603,23 @@ body.composing { overflow:hidden; }
 
 
 
-/* Expanded desktop reader: shrink the shell to the actual email content. */
+/* Expanded desktop reader: keep the reading surface full-height. */
 @media (min-width: 681px) {
   .app-shell.show-message-mobile {
-    min-height: 0;
-    height: auto;
+    height: 100vh;
+    min-height: 100vh;
   }
   .app-shell.show-message-mobile .workspace {
-    flex: 0 0 auto;
+    flex: 1 1 auto;
+    height: calc(100vh - 68px);
     min-height: 0;
-    height: auto;
-    align-items: start;
+    align-items: stretch;
   }
   .app-shell.show-message-mobile .message-pane {
-    height: auto !important;
-    min-height: 0;
-    overflow: visible;
-    align-self: start;
+    height: 100% !important;
+    min-height: 100%;
+    overflow-y: auto;
+    align-self: stretch;
+    background: #fff;
   }
 }
