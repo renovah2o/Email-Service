@@ -468,3 +468,21 @@ body.composing { overflow:hidden; }
   .compose-page-footer .button { width:100%; }
   .compose-page-footer > .muted { text-align:center; }
 }
+
+
+/* CC and BCC recipient controls */
+.compose-recipient-toggle {
+  display:inline-flex; align-items:center; margin-top:9px; padding:0;
+  border:0; background:transparent; color:#0071e3; font-size:11px;
+  font-weight:650; cursor:pointer;
+}
+.compose-recipient-toggle:hover { text-decoration:underline; }
+.compose-extra-recipient-fields {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px; margin-top:8px;
+}
+.compose-extra-recipient-fields > div { min-width:0; }
+.compose-extra-recipient-fields input { font-size:12px; }
+@media (max-width:760px) {
+  .compose-extra-recipient-fields { grid-template-columns:minmax(0,1fr); gap:2px; }
+}
