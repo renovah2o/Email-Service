@@ -651,3 +651,20 @@ body.composing { overflow:hidden; }
     display: inline-grid;
   }
 }
+
+
+/* Standalone message reader: let the email content define the page height. */
+.app-shell.message-window {
+  min-height: 0;
+  height: auto;
+}
+.app-shell.message-window .workspace {
+  flex: 0 0 auto;
+  min-height: 0;
+  height: auto;
+}
+.app-shell.message-window .message-pane {
+  height: auto !important;
+  min-height: 0;
+  overflow: visible;
+}
