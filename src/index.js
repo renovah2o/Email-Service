@@ -204,9 +204,9 @@ const DEFAULT_SIGNATURE = {
 
 function htmlToText(value) {
   return String(value || "")
-    .replace(/<br\\s*\\/?\\s*>/gi, "\\n")
-    .replace(/<\\/(?:p|div|tr|td|h[1-6])\\s*>/gi, "\\n")
-    .replace(/<a[^>]*href=["']([^"']+)["'][^>]*>(.*?)<\\/a>/gis, "$2 ($1)")
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/(?:p|div|tr|td|h[1-6])\s*>/gi, "\n")
+    .replace(/<a[^>]*href=["']([^"']+)["'][^>]*>(.*?)<\/a>/gis, "$2 ($1)")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -214,9 +214,9 @@ function htmlToText(value) {
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&#x27;/gi, "'")
-    .replace(/[ \\t]+\\n/g, "\\n")
-    .replace(/\\n{3,}/g, "\\n\\n")
-    .replace(/[ \\t]{2,}/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
     .trim();
 }
 
@@ -228,7 +228,7 @@ function escapeEmailHtml(value) {
 
 function textToEmailHtml(value) {
   return '<div style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7">' +
-    escapeEmailHtml(value).replace(/\\r?\\n/g, "<br>") + "</div>";
+    escapeEmailHtml(value).replace(/\r?\n/g, "<br>") + "</div>";
 }
 
 async function getSignatureConfig(env) {
@@ -255,7 +255,7 @@ function appendSignatureToMessage(textValue, htmlValue, config) {
   if (!html && text && config.enabled) html = textToEmailHtml(text);
   if (!config.enabled) return { text, html };
 
-  const markerLine = String(config.text || "").split(/\\r?\\n/).find((line) => line.trim())?.trim() || "";
+  const markerLine = String(config.text || "").split(/\r?\n/).find((line) => line.trim())?.trim() || "";
   const alreadyInHtml = html.includes('data-renovah2o-signature="true"');
   const alreadyInText = markerLine && text.includes(markerLine);
 
@@ -263,7 +263,7 @@ function appendSignatureToMessage(textValue, htmlValue, config) {
     html += '<div data-renovah2o-signature="true" style="margin-top:24px;padding-top:16px">' + config.html + "</div>";
   }
   if (!alreadyInText && config.text) {
-    text = [text, "--", config.text].filter(Boolean).join("\\n\\n");
+    text = [text, "--", config.text].filter(Boolean).join("\n\n");
   }
   return { text, html };
 }
