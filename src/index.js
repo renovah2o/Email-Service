@@ -340,6 +340,20 @@ async function handleApi(request, env) {
     return json({ error: "Tu sesión expiró. Inicia sesión nuevamente." }, 401);
   }
 
+  if (path === "/api/diagnostics/email-routing" && method === "GET") {
+    const keys = ["info", "julian", "ordenes", "unknown"];
+    const diagnostics = {};
+    await Promise.all(keys.map(async (key) => {
+      try {
+        const stored = await env.MAIL_SETTINGS.get("email-routing-debug:" + key);
+        diagnostics[key] = stored ? JSON.parse(stored) : null;
+      } catch (error) {
+        diagnostics[key] = { error: "No se pudo leer el registro de diagnóstico." };
+      }
+    }));
+    return json({ data: diagnostics });
+  }
+
   if (path === "/api/signature" && method === "GET") {
     return json({ data: await getSignatureConfig(env) });
   }
@@ -691,29 +705,73 @@ export default {
   },
 
   async email(message, env) {
-    const recipient = String(message.to || "").trim().toLowerCase();
-
+    const rawRecipient = String(message.to || "").trim().toLowerCase();
     const resendTargets = {
       "info@renovah2o.com": env.RECEIVER_INFO,
       "julian@renovah2o.com": env.RECEIVER_JULIAN,
       "ordenes@renovah2o.com": env.RECEIVER_ORDENES
     };
 
-    // Unknown aliases still land in the general inbox instead of being lost.
-    const resendTarget = resendTargets[recipient] || env.RECEIVER_INFO;
+    // Match the envelope recipient even if Cloudflare supplies surrounding
+    // formatting, rather than silently sending every unmatched alias to info.
+    const matchedAddress = Object.keys(resendTargets).find((address) =>
+      rawRecipient === address || rawRecipient.includes(address)
+    ) || null;
+    const mailboxKey = matchedAddress ? matchedAddress.split("@")[0] : "unknown";
+    const resendTarget = matchedAddress
+      ? resendTargets[matchedAddress]
+      : env.RECEIVER_INFO;
     const destinations = [...new Set([env.GMAIL_FORWARD, resendTarget].filter(Boolean))];
 
     if (destinations.length < 2) {
-      throw new Error("Faltan destinos de reenvío en la configuración.");
+      const diagnostic = {
+        receivedAt: new Date().toISOString(),
+        envelopeTo: rawRecipient,
+        matchedAddress,
+        mailboxKey,
+        resendTarget: resendTarget || null,
+        destinations,
+        error: "Faltan destinos de reenvío en la configuración."
+      };
+      try {
+        await env.MAIL_SETTINGS.put("email-routing-debug:" + mailboxKey, JSON.stringify(diagnostic));
+      } catch (error) {
+        console.error("No se pudo guardar el diagnóstico de recepción:", error);
+      }
+      throw new Error(diagnostic.error);
     }
 
     const results = await Promise.allSettled(
       destinations.map((destination) => message.forward(destination))
     );
 
+    const diagnostic = {
+      receivedAt: new Date().toISOString(),
+      envelopeTo: rawRecipient,
+      matchedAddress,
+      mailboxKey,
+      resendTarget: resendTarget || null,
+      destinations,
+      forwards: results.map((result, index) => ({
+        destination: destinations[index],
+        status: result.status,
+        error: result.status === "rejected"
+          ? String(result.reason?.message || result.reason || "Error desconocido")
+          : null
+      }))
+    };
+    try {
+      await env.MAIL_SETTINGS.put("email-routing-debug:" + mailboxKey, JSON.stringify(diagnostic));
+    } catch (error) {
+      console.error("No se pudo guardar el diagnóstico de recepción:", error);
+    }
+
     const failed = results.find((result) => result.status === "rejected");
     if (failed) {
-      throw new Error("No se pudo reenviar el mensaje a todos los destinos.");
+      throw new Error(
+        "Falló el reenvío de correo: " +
+        String(failed.reason?.message || failed.reason || "Error desconocido")
+      );
     }
   }
 };
