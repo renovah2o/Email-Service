@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#111111">
   <title>RenovaH2O Mail</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=20261224-composer">
-  <script src="/app.js?v=20261224-composer" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=20261224-fullpage-richhtml">
+  <script src="/app.js?v=20261224-fullpage-richhtml" defer></script>
 </head>
 <body>
   <div id="login-screen" class="login-screen">
@@ -112,40 +112,89 @@
     </div>
   </div>
 
-  <div id="compose-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="compose-title">
-    <div class="modal-backdrop" data-close-compose></div>
-    <section class="compose-card compose-card-wide">
-      <header class="compose-header">
-        <div><p class="eyebrow">RENOVAH2O MAIL</p><h2 id="compose-title">Nuevo correo</h2></div>
-        <button class="icon-button" type="button" data-close-compose aria-label="Cerrar">×</button>
-      </header>
-      <form id="compose-form">
-        <div id="compose-from-wrap"><label for="compose-from">Enviar desde</label><select id="compose-from" name="from"></select></div>
-        <div id="compose-to-wrap"><label for="compose-to">Para</label><input id="compose-to" name="to" type="email" placeholder="cliente@correo.com" autocomplete="email"></div>
-        <div id="compose-subject-wrap"><label for="compose-subject">Asunto</label><input id="compose-subject" name="subject" type="text" maxlength="2000"></div>
-        <div id="compose-reply-summary" class="compose-reply-summary hidden"></div>
-        <div class="editor-heading"><label>Mensaje</label><span class="muted small-text">Vista de envío</span></div>
-        <div class="editor-toolbar" role="toolbar" aria-label="Formato del mensaje">
-          <button type="button" data-editor-command="bold" aria-label="Negrita" title="Negrita"><strong>B</strong></button>
-          <button type="button" data-editor-command="italic" aria-label="Cursiva" title="Cursiva"><em>I</em></button>
-          <button type="button" data-editor-command="underline" aria-label="Subrayado" title="Subrayado"><span style="text-decoration:underline">U</span></button>
-          <span class="editor-toolbar-divider"></span>
-          <button type="button" data-editor-command="createLink" aria-label="Insertar enlace" title="Insertar enlace">↗</button>
+  <main id="compose-page" class="compose-page hidden" aria-labelledby="compose-title">
+    <header class="compose-page-header">
+      <div class="compose-page-brand">
+        <div class="brand-mark small">R</div>
+        <div><strong>RenovaH2O</strong><span>Mail</span></div>
+      </div>
+      <div class="compose-page-header-actions">
+        <span class="compose-page-label">REDACCIÓN DE CORREO</span>
+        <button class="button" type="button" data-close-compose>Cancelar</button>
+      </div>
+    </header>
+
+    <form id="compose-form" class="compose-page-form">
+      <div class="compose-page-scroll">
+        <div class="compose-page-content">
+          <div class="compose-page-title-row">
+            <div>
+              <p class="eyebrow">RENOVAH2O MAIL</p>
+              <h1 id="compose-title">Nuevo correo</h1>
+            </div>
+            <p class="muted small-text">El mensaje se enviará con formato HTML.</p>
+          </div>
+
+          <section class="compose-envelope">
+            <div id="compose-from-wrap">
+              <label for="compose-from">Enviar desde</label>
+              <select id="compose-from" name="from"></select>
+            </div>
+            <div id="compose-to-wrap">
+              <label for="compose-to">Para</label>
+              <input id="compose-to" name="to" type="email" placeholder="cliente@correo.com" autocomplete="email">
+            </div>
+            <div id="compose-subject-wrap">
+              <label for="compose-subject">Asunto</label>
+              <input id="compose-subject" name="subject" type="text" maxlength="2000">
+            </div>
+            <div id="compose-reply-summary" class="compose-reply-summary hidden"></div>
+          </section>
+
+          <section class="compose-message-section">
+            <div class="editor-heading">
+              <label>Mensaje</label>
+              <span class="muted small-text">Contenido editable</span>
+            </div>
+            <div class="editor-toolbar" role="toolbar" aria-label="Formato del mensaje">
+              <button type="button" data-editor-command="bold" aria-label="Negrita" title="Negrita"><strong>B</strong></button>
+              <button type="button" data-editor-command="italic" aria-label="Cursiva" title="Cursiva"><em>I</em></button>
+              <button type="button" data-editor-command="underline" aria-label="Subrayado" title="Subrayado"><span style="text-decoration:underline">U</span></button>
+              <span class="editor-toolbar-divider"></span>
+              <button type="button" data-editor-command="insertUnorderedList" aria-label="Lista" title="Lista">•≡</button>
+              <button type="button" data-editor-command="insertHorizontalRule" aria-label="Insertar línea" title="Insertar línea">―</button>
+              <button type="button" data-editor-command="createLink" aria-label="Insertar enlace" title="Insertar enlace">↗</button>
+            </div>
+            <div id="compose-body" class="compose-editor" aria-label="Contenido del correo">
+              <div class="compose-body-content" data-email-body contenteditable="true"></div>
+            </div>
+
+            <div id="compose-signature-wrap" class="compose-signature-preview-wrap hidden">
+              <div class="compose-signature-preview-heading">
+                <span>Firma incluida</span>
+                <span>HTML original</span>
+              </div>
+              <iframe id="compose-signature-preview" title="Vista HTML de la firma" sandbox="allow-same-origin"></iframe>
+            </div>
+          </section>
+
+          <div id="reply-all-wrap" class="reply-all-wrap hidden">
+            <label class="reply-all-label"><input id="compose-reply-all" type="checkbox"> Responder a todos</label>
+          </div>
+          <p class="compose-preview-note">La firma se muestra como HTML independiente y se adjunta al mensaje conservando su diseño, bordes, líneas, imágenes y enlaces.</p>
+          <p id="compose-error" class="form-error" role="alert"></p>
         </div>
-        <div id="compose-body" class="compose-editor" aria-label="Contenido del correo">
-          <div class="compose-body-content" data-email-body contenteditable="true"></div>
-        </div>
-        <div id="reply-all-wrap" class="reply-all-wrap hidden"><label class="reply-all-label"><input id="compose-reply-all" type="checkbox"> Responder a todos</label></div>
-        <p class="compose-preview-note">Lo que ves aquí incluye la firma que recibirá el destinatario. Las imágenes y enlaces forman parte del mensaje.</p>
-        <p id="compose-error" class="form-error" role="alert"></p>
-        <div class="compose-actions">
-          <span class="muted small-text">El correo saldrá desde la cuenta seleccionada.</span>
+      </div>
+
+      <footer class="compose-page-footer">
+        <span class="muted small-text">El correo saldrá desde la cuenta seleccionada.</span>
+        <div class="compose-page-footer-actions">
           <button id="compose-save" class="button" type="button" hidden>Guardar borrador</button>
           <button id="compose-submit" class="button button-primary" type="submit">Enviar correo <span>↗</span></button>
         </div>
-      </form>
-    </section>
-  </div>
+      </footer>
+    </form>
+  </main>
 
   <div id="signature-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="signature-title">
     <div class="modal-backdrop" data-close-signature></div>
