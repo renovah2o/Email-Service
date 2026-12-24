@@ -36,6 +36,10 @@ const elements = {
   composeFrom: $("#compose-from"),
   composeBody: $("#compose-body"),
   composeTo: $("#compose-to"),
+  composeCc: $("#compose-cc"),
+  composeBcc: $("#compose-bcc"),
+  composeRecipientFields: $("#compose-extra-recipient-fields"),
+  composeRecipientToggle: $("#compose-recipient-toggle"),
   composeSubject: $("#compose-subject"),
   composeFromWrap: $("#compose-from-wrap"),
   composeToWrap: $("#compose-to-wrap"),
@@ -58,6 +62,28 @@ function escapeHtml(value) {
     '"': "&quot;",
     "'": "&#039;"
   })[character]);
+}
+
+function parseRecipientInput(value) {
+  const values = Array.isArray(value) ? value : [value];
+  return values
+    .flatMap((item) => String(item || "").split(/[;,\n]+/))
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function recipientInputValue(value) {
+  return parseRecipientInput(value).join(", ");
+}
+
+function validRecipientInput(values) {
+  return values.every((address) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address));
+}
+
+function setRecipientFieldsExpanded(expanded) {
+  elements.composeRecipientFields.classList.toggle("hidden", !expanded);
+  elements.composeRecipientToggle.setAttribute("aria-expanded", String(expanded));
+  elements.composeRecipientToggle.textContent = expanded ? "Ocultar CC y BCC" : "Agregar CC y BCC";
 }
 
 function formatDate(value) {
@@ -601,6 +627,9 @@ function openCompose() {
   $("#compose-title").textContent = "Nuevo correo";
   elements.composeFrom.value = state.activeInbox;
   elements.composeTo.value = "";
+  elements.composeCc.value = "";
+  elements.composeBcc.value = "";
+  setRecipientFieldsExpanded(false);
   elements.composeSubject.value = "";
   $("#compose-error").textContent = "";
   $("#compose-reply-all").checked = false;
@@ -642,7 +671,10 @@ async function openDraft(draftId) {
   elements.composeFrom.value = key;
   elements.composeFrom.disabled = true;
   $("#compose-title").textContent = "Borrador de correo";
-  elements.composeTo.value = Array.isArray(draft.to) ? draft.to.join(", ") : (draft.to || "");
+  elements.composeTo.value = recipientInputValue(draft.to);
+  elements.composeCc.value = recipientInputValue(draft.cc);
+  elements.composeBcc.value = recipientInputValue(draft.bcc);
+  setRecipientFieldsExpanded(Boolean(parseRecipientInput(draft.cc).length || parseRecipientInput(draft.bcc).length));
   elements.composeSubject.value = draft.subject || "";
   $("#compose-error").textContent = "";
   configureComposeMode("new");
@@ -682,12 +714,18 @@ async function openDraftFromLocation() {
 
 async function saveCurrentDraft(showMessage = true) {
   if (!state.activeDraftId) return;
-  const to = elements.composeTo.value.trim();
+  const to = parseRecipientInput(elements.composeTo.value);
+  const cc = parseRecipientInput(elements.composeCc.value);
+  const bcc = parseRecipientInput(elements.composeBcc.value);
   const subject = elements.composeSubject.value.trim();
   const content = getComposeContent();
-  if (!to || !subject || !content.text) throw new Error("Completa destinatario, asunto y mensaje.");
+  if (!to.length || !subject || !content.text) throw new Error("Completa destinatario, asunto y mensaje.");
+  if (!validRecipientInput([...to, ...cc, ...bcc])) throw new Error("Revisa las direcciones de Para, CC y BCC.");
+  if (to.length + cc.length + bcc.length > 50) throw new Error("Puedes incluir hasta 50 destinatarios en total.");
   const update = {
-    to: to.split(",").map((value) => value.trim()).filter(Boolean),
+    to,
+    cc,
+    bcc,
     subject,
     text: content.text,
     html: content.html
@@ -707,7 +745,9 @@ async function submitCompose(event) {
   const content = getComposeContent();
   const replyContext = state.replyContext;
   const key = replyContext ? replyContext.inboxKey : (state.activeDraftId ? state.activeInbox : elements.composeFrom.value);
-  const to = elements.composeTo.value.trim();
+  const to = parseRecipientInput(elements.composeTo.value);
+  const cc = parseRecipientInput(elements.composeCc.value);
+  const bcc = parseRecipientInput(elements.composeBcc.value);
   const subject = elements.composeSubject.value.trim();
 
   $("#compose-error").textContent = "";
@@ -715,8 +755,16 @@ async function submitCompose(event) {
     $("#compose-error").textContent = "Escribe el contenido del mensaje antes de enviarlo.";
     return;
   }
-  if (!replyContext && (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))) {
-    $("#compose-error").textContent = "Indica una dirección de correo válida.";
+  if (!replyContext && (!to.length || !validRecipientInput(to))) {
+    $("#compose-error").textContent = "Indica al menos una dirección válida en Para.";
+    return;
+  }
+  if (!replyContext && !validRecipientInput([...cc, ...bcc])) {
+    $("#compose-error").textContent = "Revisa las direcciones de CC y BCC.";
+    return;
+  }
+  if (!replyContext && to.length + cc.length + bcc.length > 50) {
+    $("#compose-error").textContent = "Puedes incluir hasta 50 destinatarios en total.";
     return;
   }
   if (!replyContext && !subject) {
@@ -751,7 +799,7 @@ async function submitCompose(event) {
     } else {
       await api("/api/inboxes/" + key + "/send", {
         method: "POST",
-        body: JSON.stringify({ to, subject, text: content.text, html: content.html })
+        body: JSON.stringify({ to, cc, bcc, subject, text: content.text, html: content.html })
       });
       state.activeInbox = key;
       closeCompose();
@@ -945,6 +993,10 @@ document.querySelectorAll("[data-close-signature]").forEach((button) => {
   button.addEventListener("click", () => elements.signatureModal.classList.add("hidden"));
 });
 $("#compose-button").addEventListener("click", openCompose);
+elements.composeRecipientToggle.addEventListener("click", () => {
+  const expanded = elements.composeRecipientToggle.getAttribute("aria-expanded") === "true";
+  setRecipientFieldsExpanded(!expanded);
+});
 $("#compose-form").addEventListener("submit", submitCompose);
 $("#compose-save").addEventListener("click", async () => {
   const button = $("#compose-save");
