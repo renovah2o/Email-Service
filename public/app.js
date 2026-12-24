@@ -606,7 +606,7 @@ function renderThread(detail) {
 
   elements.messagePane.innerHTML = `
     <div class="message-toolbar">
-      <button id="back-to-list" class="icon-button mobile-only" type="button" aria-label="Volver">←</button>
+      <button id="back-to-list" class="icon-button message-window-back" type="button" aria-label="Volver a la bandeja" title="Volver a la bandeja">←</button>
       <div class="message-actions">
         <button id="open-reply-composer" class="text-action reply-action" type="button" ${latest ? '' : 'disabled'}>Responder <span aria-hidden="true">↗</span></button>
         <button class="text-action" data-action="archive" type="button">Archivar</button>
@@ -649,6 +649,13 @@ function renderThread(detail) {
   `;
 
   $("#back-to-list")?.addEventListener("click", () => {
+    if (elements.appShell.classList.contains("message-window")) {
+      window.close();
+      window.setTimeout(() => {
+        if (!window.closed) window.location.assign(window.location.pathname);
+      }, 80);
+      return;
+    }
     elements.appShell.classList.remove("show-message-mobile");
   });
 
@@ -1081,6 +1088,7 @@ async function startApp() {
   }
   await refreshThreads();
   await openDraftFromLocation();
+  await openMessageFromLocation();
 
   window.clearInterval(window.mailRefreshTimer);
   window.mailRefreshTimer = window.setInterval(() => {
@@ -1171,6 +1179,42 @@ elements.mobileFolderNav?.addEventListener("click", (event) => {
   setFolder(button.dataset.folder);
 });
 
+function openThreadWindow(threadId) {
+  const params = new URLSearchParams({
+    view: "message",
+    inbox: state.activeInbox,
+    folder: state.folder,
+    thread: threadId
+  });
+  window.open(window.location.pathname + "?" + params.toString(), "_blank", "noopener,noreferrer");
+}
+
+async function openMessageFromLocation() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("view") !== "message") return;
+  const inboxKey = params.get("inbox") || "info";
+  const threadId = params.get("thread");
+  if (!threadId || !state.inboxes.some((inbox) => inbox.key === inboxKey)) return;
+
+  state.activeInbox = inboxKey;
+  state.folder = params.get("folder") || "inbox";
+  state.search = "";
+  elements.searchInput.value = "";
+  elements.clearSearch.classList.add("hidden");
+  renderInboxNav();
+  renderMobileFolderNav();
+  document.querySelectorAll(".folder-button, .mobile-folder-button").forEach((button) => {
+    const active = button.dataset.folder === state.folder;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  elements.listTitle.textContent = folderTitle(state.folder);
+  elements.appShell.classList.add("message-window");
+  await refreshThreads();
+  await openThread(threadId);
+}
+
 elements.threadList.addEventListener("click", (event) => {
   const draftButton = event.target.closest("[data-draft]");
   if (draftButton) {
@@ -1178,7 +1222,7 @@ elements.threadList.addEventListener("click", (event) => {
     return;
   }
   const button = event.target.closest("[data-thread]");
-  if (button) openThread(button.dataset.thread);
+  if (button) openThreadWindow(button.dataset.thread);
 });
 
 elements.messagePane.addEventListener("click", (event) => {
