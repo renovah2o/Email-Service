@@ -589,6 +589,12 @@ function fitEmailFrames() {
   });
 }
 
+function emailSnippet(message) {
+  const source = String(message.text || plainTextFromHtml(message.html || ""));
+  const snippet = source.replace(/\\s+/g, " ").trim();
+  return snippet ? snippet.slice(0, 180) : "Mensaje sin vista previa";
+}
+
 function renderThread(detail) {
   state.selectedThread = detail;
   const inbox = activeInbox();
@@ -614,31 +620,33 @@ function renderThread(detail) {
       <span class="conversation-date">${escapeHtml(formatFullDate(thread.received_at || latest?.received_at))}</span>
     </div>
     <div class="messages">
-      ${messages.map((message) => `
-        <article class="email-message">
-          <div class="email-message-header">
+      ${messages.map((message, index) => `
+        <details class="email-message" ${index === messages.length - 1 ? "open" : ""}>
+          <summary class="email-message-header email-message-summary">
             <span class="sender-avatar message-avatar">${escapeHtml(initials(message.from))}</span>
             <div class="email-sender">
               <strong>${escapeHtml(senderName(message.from))}</strong>
-              <span>${escapeHtml(message.from || "")}</span>
+              <span class="message-snippet">${escapeHtml(emailSnippet(message))}</span>
             </div>
             <time>${escapeHtml(formatFullDate(message.received_at))}</time>
-          </div>
-          <div class="email-recipients">
-            <span>Para: ${escapeHtml(Array.isArray(message.to) ? message.to.join(", ") : (message.to || inbox?.email || ""))}</span>
-          </div>
-          <div class="email-body">${messageBody(message)}</div>
-          ${message.attachments?.length ? `
-            <div class="attachments">
-              ${message.attachments.map((file) => `<span class="attachment-chip">▧ ${escapeHtml(file.filename || "Archivo adjunto")}</span>`).join("")}
+          </summary>
+          <div class="email-message-content">
+            <div class="email-recipients">
+              <span>Para: ${escapeHtml(Array.isArray(message.to) ? message.to.join(", ") : (message.to || inbox?.email || ""))}</span>
             </div>
-          ` : ""}
-        </article>
+            <div class="email-body">${messageBody(message)}</div>
+            ${message.attachments?.length ? `
+              <div class="attachments">
+                ${message.attachments.map((file) => `<span class="attachment-chip">▧ ${escapeHtml(file.filename || "Archivo adjunto")}</span>`).join("")}
+              </div>
+            ` : ""}
+          </div>
+        </details>
       `).join("")}
     </div>
     <div class="reply-composer">
-      <div class="reply-heading"><strong>Responder a esta conversación</strong><span>Desde \${escapeHtml(inbox?.email || "")}</span></div>
-      <button id="open-reply-composer" class="button button-primary" type="button" \${latest ? "" : "disabled"}>Responder <span>↗</span></button>
+      <div class="reply-heading"><strong>Responder a esta conversación</strong><span>Desde ${escapeHtml(inbox?.email || "")}</span></div>
+      <button id="open-reply-composer" class="button button-primary" type="button" ${latest ? "" : "disabled"}>Responder <span>↗</span></button>
     </div>
   `;
 
