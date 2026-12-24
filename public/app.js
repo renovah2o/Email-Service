@@ -469,10 +469,12 @@ function emailDocument(html) {
   // styles, typography, table widths and line-height take precedence.
   const defaults = parsed.createElement("style");
   defaults.textContent = [
-    // Prevent a 100%-height body from growing the iframe every time it is measured.
-    ":where(html,body){min-height:0 !important;height:auto !important;}",
-    ":where(body){margin:0;overflow-wrap:anywhere;}",
-    ":where(img){max-width:100%;height:auto;}"
+    // Keep email content inside the iframe without changing table display modes.
+    ":where(*,*::before,*::after){box-sizing:border-box;}",
+    ":where(html,body){min-height:0 !important;height:auto !important;max-width:100%;}",
+    ":where(body){width:100%;margin:0;overflow-wrap:anywhere;word-wrap:break-word;}",
+    ":where(a){max-width:100%;overflow-wrap:anywhere;word-break:break-word;}",
+    ":where(img){max-width:100% !important;height:auto !important;}"
   ].join("");
   const csp = parsed.createElement("meta");
   csp.httpEquiv = "Content-Security-Policy";
@@ -545,46 +547,87 @@ function messageBody(message) {
 function fitEmailFrames() {
   elements.messagePane.querySelectorAll(".email-frame").forEach((frame) => {
     let measuredDoc = null;
+    let scheduled = false;
+    let lastObservedWidth = 0;
 
     const measure = () => {
       try {
         const doc = frame.contentDocument;
-        if (!doc) return;
+        if (!doc || doc !== measuredDoc || !doc.body) return;
+
         const body = doc.body;
         const root = doc.documentElement;
+        const visibleWidth = Math.floor(
+          frame.clientWidth || frame.getBoundingClientRect().width || root.clientWidth || 0
+        );
+        if (!visibleWidth) return;
+
+        // Reset before reading overflow so repeated passes never compound zoom.
+        if (body.style.zoom !== "1") body.style.zoom = "1";
+
+        const contentWidth = Math.ceil(Math.max(
+          body.scrollWidth || 0,
+          root.scrollWidth || 0
+        ));
+        const zoom = contentWidth > visibleWidth
+          ? Math.min(1, visibleWidth / contentWidth)
+          : 1;
+
+        if (zoom < 1) body.style.zoom = String(zoom);
+
+        // Measure height only after the final width scale has been applied.
         const height = Math.ceil(Math.max(
-          body?.scrollHeight || 0,
-          root?.scrollHeight || 0,
-          body?.offsetHeight || 0,
-          root?.offsetHeight || 0
+          body.scrollHeight || 0,
+          root.scrollHeight || 0,
+          body.offsetHeight || 0,
+          root.offsetHeight || 0
         ));
         const nextHeight = Math.min(Math.max(height, 150), 24000);
         const currentHeight = Math.round(frame.getBoundingClientRect().height || 0);
-        // Only resize when content really differs; do not add pixels on each observer pass.
         if (Math.abs(nextHeight - currentHeight) > 2) {
           frame.style.height = nextHeight + "px";
         }
       } catch {
-        // Keep the minimum height if the browser does not expose the frame.
+        // Keep the existing size if the browser does not expose the frame.
       }
+    };
+
+    const scheduleMeasure = () => {
+      if (scheduled) return;
+      scheduled = true;
+      window.requestAnimationFrame(() => {
+        scheduled = false;
+        measure();
+      });
     };
 
     const attach = () => {
       const doc = frame.contentDocument;
       if (!doc || !doc.body || doc.URL !== "about:srcdoc" || doc === measuredDoc) return;
       measuredDoc = doc;
+
       try {
-        if (typeof ResizeObserver !== "undefined") {
-          const observer = new ResizeObserver(measure);
-          if (doc.documentElement) observer.observe(doc.documentElement);
-          if (doc.body) observer.observe(doc.body);
-        }
         doc.querySelectorAll("img").forEach((image) => {
-          image.addEventListener("load", measure);
-          image.addEventListener("error", measure);
+          image.addEventListener("load", scheduleMeasure);
+          image.addEventListener("error", scheduleMeasure);
         });
-        doc.fonts?.ready?.then(measure).catch(() => {});
-        measure();
+        doc.fonts?.ready?.then(scheduleMeasure).catch(() => {});
+
+        // Observe the iframe's width only; ignore observer calls caused by height changes.
+        if (typeof ResizeObserver !== "undefined") {
+          lastObservedWidth = frame.getBoundingClientRect().width || 0;
+          const observer = new ResizeObserver((entries) => {
+            const width = entries[0]?.contentRect?.width || frame.getBoundingClientRect().width || 0;
+            if (Math.abs(width - lastObservedWidth) <= 1) return;
+            lastObservedWidth = width;
+            scheduleMeasure();
+          });
+          observer.observe(frame);
+        }
+
+        window.addEventListener("resize", scheduleMeasure, { passive: true });
+        window.addEventListener("orientationchange", scheduleMeasure, { passive: true });
+        scheduleMeasure();
       } catch {
         // The sandbox remains isolated; measurement is best-effort only.
       }
@@ -594,7 +637,6 @@ function fitEmailFrames() {
     if (frame.contentDocument?.readyState === "complete") attach();
   });
 }
-
 function emailSnippet(message) {
   const source = String(message.text || plainTextFromHtml(message.html || ""));
   const snippet = source.replace(/\\s+/g, " ").trim();
