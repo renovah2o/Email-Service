@@ -361,3 +361,34 @@ button { cursor: pointer; }
   .signature-card { max-height:94vh; padding:17px; }
   #signature-preview { height:260px; }
 }
+
+/* Visual email composer */
+.compose-card-wide { width:min(100%, 860px); max-height:min(94vh, 980px); }
+.compose-card-wide form { padding-top:8px; }
+.compose-card-wide label { margin-top:13px; }
+.compose-reply-summary { margin:13px 0 17px; padding:12px 13px; border:1px solid #e7e7e7; border-radius:9px; background:#fafafa; color:#555; font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+.editor-heading { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-top:15px; }
+.editor-heading label { margin:0 0 7px; color:#4c4c4c; font-size:12px; font-weight:650; }
+.editor-toolbar { display:flex; align-items:center; gap:5px; padding:7px 9px; border:1px solid #dedede; border-bottom:0; border-radius:9px 9px 0 0; background:#f7f7f7; }
+.editor-toolbar button { width:32px; height:30px; border:0; border-radius:6px; background:transparent; color:#333; font-size:14px; }
+.editor-toolbar button:hover { background:#e8e8e8; }
+.editor-toolbar-divider { height:20px; width:1px; margin:0 4px; background:#ddd; }
+.compose-editor { min-height:300px; max-height:52vh; overflow:auto; padding:18px; border:1px solid #dedede; border-radius:0 0 9px 9px; background:#fff; color:#222; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.7; overflow-wrap:anywhere; }
+.compose-editor:focus-within { border-color:#aaa; box-shadow:0 0 0 3px rgba(0,113,227,.07); }
+.compose-body-content { min-height:120px; outline:0; }
+.compose-body-content p:first-child { margin-top:0; }
+.compose-body-content p:last-child { margin-bottom:0; }
+.compose-signature { max-width:100%; overflow-x:auto; }
+.compose-signature table { max-width:100%; }
+.compose-signature img { max-width:100%; height:auto; }
+.reply-all-wrap { margin-top:12px; }
+.compose-preview-note { margin:10px 0 0; color:#888; font-size:10px; line-height:1.5; }
+.compose-card-wide .compose-actions { align-items:center; }
+@media (max-width:680px) {
+  .compose-card-wide { width:100%; max-height:96vh; padding:15px; }
+  .compose-editor { min-height:240px; max-height:44vh; padding:13px; }
+  .compose-signature { overflow-x:auto; }
+  .compose-card-wide .compose-actions { align-items:stretch; }
+  .compose-card-wide .compose-actions .button { width:100%; }
+  .editor-toolbar button { width:29px; }
+}
