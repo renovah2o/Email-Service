@@ -666,7 +666,9 @@ async function openThread(threadId) {
   const inbox = activeInbox();
   if (!inbox) return;
   state.selectedThreadId = threadId;
-  renderThreads();
+  elements.threadList.querySelectorAll("[data-thread]").forEach((row) => {
+    row.classList.toggle("selected", row.dataset.thread === threadId);
+  });
   elements.messagePane.innerHTML = '<div class="loading-state message-loading">Abriendo conversación…</div>';
 
   try {
@@ -678,9 +680,15 @@ async function openThread(threadId) {
         method: "PATCH",
         body: JSON.stringify({ read: true })
       });
-      await refreshThreads();
+      const current = state.threads.find((item) => (item.id || item.thread_id) === threadId);
+      if (current) current.read = true;
       const selected = elements.threadList.querySelector('[data-thread="' + CSS.escape(threadId) + '"]');
-      selected?.classList.add("selected");
+      selected?.classList.remove("unread");
+      selected?.querySelector(".unread-dot")?.remove();
+      const unreadCount = state.threads.filter((item) => item.read === false).length;
+      const unreadText = unreadCount ? String(unreadCount) : "";
+      $("#unread-count").textContent = unreadText;
+      $("#mobile-unread-count")?.replaceChildren(document.createTextNode(unreadText));
     }
   } catch (error) {
     elements.messagePane.innerHTML = '<div class="list-empty"><strong>No se pudo abrir el mensaje</strong><p>' + escapeHtml(error.message) + '</p></div>';
