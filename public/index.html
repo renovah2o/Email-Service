@@ -114,34 +114,38 @@
 
   <div id="compose-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="compose-title">
     <div class="modal-backdrop" data-close-compose></div>
-    <section class="compose-card">
+    <section class="compose-card compose-card-wide">
       <header class="compose-header">
-        <div>
-          <p class="eyebrow">NUEVO MENSAJE</p>
-          <h2 id="compose-title">Redactar correo</h2>
-        </div>
+        <div><p class="eyebrow">RENOVAH2O MAIL</p><h2 id="compose-title">Nuevo correo</h2></div>
         <button class="icon-button" type="button" data-close-compose aria-label="Cerrar">×</button>
       </header>
       <form id="compose-form">
-        <label for="compose-from">Enviar desde</label>
-        <select id="compose-from" name="from"></select>
-        <label for="compose-to">Para</label>
-        <input id="compose-to" name="to" type="email" placeholder="cliente@correo.com" required>
-        <label for="compose-subject">Asunto</label>
-        <input id="compose-subject" name="subject" type="text" maxlength="2000" required>
-        <label for="compose-body">Mensaje</label>
-        <textarea id="compose-body" name="body" rows="10" required></textarea>
-        <p class="muted small-text">La firma configurada se agregará automáticamente al enviar.</p>
+        <div id="compose-from-wrap"><label for="compose-from">Enviar desde</label><select id="compose-from" name="from"></select></div>
+        <div id="compose-to-wrap"><label for="compose-to">Para</label><input id="compose-to" name="to" type="email" placeholder="cliente@correo.com" autocomplete="email"></div>
+        <div id="compose-subject-wrap"><label for="compose-subject">Asunto</label><input id="compose-subject" name="subject" type="text" maxlength="2000"></div>
+        <div id="compose-reply-summary" class="compose-reply-summary hidden"></div>
+        <div class="editor-heading"><label>Mensaje</label><span class="muted small-text">Vista de envío</span></div>
+        <div class="editor-toolbar" role="toolbar" aria-label="Formato del mensaje">
+          <button type="button" data-editor-command="bold" aria-label="Negrita" title="Negrita"><strong>B</strong></button>
+          <button type="button" data-editor-command="italic" aria-label="Cursiva" title="Cursiva"><em>I</em></button>
+          <button type="button" data-editor-command="underline" aria-label="Subrayado" title="Subrayado"><span style="text-decoration:underline">U</span></button>
+          <span class="editor-toolbar-divider"></span>
+          <button type="button" data-editor-command="createLink" aria-label="Insertar enlace" title="Insertar enlace">↗</button>
+        </div>
+        <div id="compose-body" class="compose-editor" aria-label="Contenido del correo">
+          <div class="compose-body-content" data-email-body contenteditable="true"></div>
+        </div>
+        <div id="reply-all-wrap" class="reply-all-wrap hidden"><label class="reply-all-label"><input id="compose-reply-all" type="checkbox"> Responder a todos</label></div>
+        <p class="compose-preview-note">Lo que ves aquí incluye la firma que recibirá el destinatario. Las imágenes y enlaces forman parte del mensaje.</p>
         <p id="compose-error" class="form-error" role="alert"></p>
         <div class="compose-actions">
-          <span class="muted small-text">El mensaje saldrá desde la dirección seleccionada.</span>
+          <span class="muted small-text">El correo saldrá desde la cuenta seleccionada.</span>
           <button id="compose-save" class="button" type="button" hidden>Guardar borrador</button>
-          <button class="button button-primary" type="submit">Enviar correo <span>↗</span></button>
+          <button id="compose-submit" class="button button-primary" type="submit">Enviar correo <span>↗</span></button>
         </div>
       </form>
     </section>
   </div>
-
 
   <div id="signature-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="signature-title">
     <div class="modal-backdrop" data-close-signature></div>
