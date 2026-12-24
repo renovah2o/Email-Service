@@ -343,15 +343,37 @@ async function handleApi(request, env) {
   if (path === "/api/diagnostics/email-routing" && method === "GET") {
     const keys = ["info", "julian", "ordenes", "unknown"];
     const diagnostics = {};
+    const history = {};
     await Promise.all(keys.map(async (key) => {
       try {
-        const stored = await env.MAIL_SETTINGS.get("email-routing-debug:" + key);
+        const [stored, listed] = await Promise.all([
+          env.MAIL_SETTINGS.get("email-routing-debug:" + key),
+          env.MAIL_SETTINGS.list({
+            prefix: "email-routing-history:" + key + ":",
+            limit: 1000
+          })
+        ]);
         diagnostics[key] = stored ? JSON.parse(stored) : null;
+        const entries = await Promise.all((listed.keys || []).map(async (item) => {
+          try {
+            const value = await env.MAIL_SETTINGS.get(item.name);
+            return value ? JSON.parse(value) : null;
+          } catch {
+            return null;
+          }
+        }));
+        history[key] = entries
+          .filter(Boolean)
+          .sort((a, b) => String(b.failedAt || "").localeCompare(String(a.failedAt || "")))
+          .slice(0, 50);
       } catch (error) {
-        diagnostics[key] = { error: "No se pudo leer el registro de diagnóstico." };
+        diagnostics[key] = diagnostics[key] || {
+          error: "No se pudo leer el registro de diagnóstico."
+        };
+        history[key] = { error: "No se pudo leer el historial de fallos." };
       }
     }));
-    return json({ data: diagnostics });
+    return json({ data: diagnostics, history });
   }
 
   if (path === "/api/signature" && method === "GET") {
@@ -712,66 +734,279 @@ export default {
       "ordenes@renovah2o.com": env.RECEIVER_ORDENES
     };
 
-    // Match the envelope recipient even if Cloudflare supplies surrounding
-    // formatting, rather than silently sending every unmatched alias to info.
     const matchedAddress = Object.keys(resendTargets).find((address) =>
       rawRecipient === address || rawRecipient.includes(address)
     ) || null;
     const mailboxKey = matchedAddress ? matchedAddress.split("@")[0] : "unknown";
-    const resendTarget = matchedAddress
-      ? resendTargets[matchedAddress]
-      : env.RECEIVER_INFO;
-    const destinations = [...new Set([env.GMAIL_FORWARD, resendTarget].filter(Boolean))];
+    const resendTarget = matchedAddress ? resendTargets[matchedAddress] : env.RECEIVER_INFO;
+    const gmailTarget = env.GMAIL_FORWARD;
 
-    if (destinations.length < 2) {
-      const diagnostic = {
-        receivedAt: new Date().toISOString(),
-        envelopeTo: rawRecipient,
-        matchedAddress,
-        mailboxKey,
-        resendTarget: resendTarget || null,
-        destinations,
-        error: "Faltan destinos de reenvío en la configuración."
+    if (!gmailTarget || !resendTarget || gmailTarget === resendTarget) {
+      const error = "Falta un destino válido de reenvío.";
+      console.error("RenovaH2O email routing configuration error", {
+        mailboxKey, envelopeTo: rawRecipient, gmailConfigured: Boolean(gmailTarget),
+        resendConfigured: Boolean(resendTarget)
+      });
+      throw new Error(error);
+    }
+
+    const messageId = String(message.headers?.get("Message-ID") || "").trim();
+    const messageDate = String(message.headers?.get("Date") || "").trim();
+    let stateKey = null;
+    let eventKey = crypto.randomUUID();
+
+    // Cloudflare recommends scoping Message-ID deduplication to the envelope recipient.
+    // Date and MAIL FROM reduce collisions when senders reuse Message-ID values.
+    if (messageId) {
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        encoder.encode([
+          rawRecipient,
+          message.from || "",
+          messageId.toLowerCase(),
+          messageDate
+        ].join("\n"))
+      );
+      const digestId = bytesToBase64Url(new Uint8Array(digest));
+      stateKey = "email-routing-state:" + digestId;
+      eventKey = digestId;
+    }
+
+    let state = {
+      mailboxKey,
+      envelopeTo: rawRecipient,
+      messageId: messageId || null,
+      gmail: { status: "pending", attempts: 0 },
+      resend: { status: "pending", attempts: 0 }
+    };
+
+    if (stateKey) {
+      try {
+        const saved = await env.MAIL_SETTINGS.get(stateKey);
+        if (saved) state = { ...state, ...JSON.parse(saved) };
+      } catch (error) {
+        console.error("No se pudo leer el estado idempotente del correo", {
+          mailboxKey, error: String(error?.message || error)
+        });
+      }
+    }
+
+    const persistState = async () => {
+      if (!stateKey) return;
+      try {
+        await env.MAIL_SETTINGS.put(stateKey, JSON.stringify(state), {
+          expirationTtl: 7 * 24 * 60 * 60
+        });
+      } catch (error) {
+        console.error("No se pudo guardar el estado idempotente del correo", {
+          mailboxKey, error: String(error?.message || error)
+        });
+      }
+    };
+
+    const errorText = (error) =>
+      String(error?.message || error || "Error desconocido").slice(0, 1500);
+    const isPermanentDestinationError = (error) =>
+      /destination address not verified|recipient address not verified|invalid recipient/i.test(errorText(error));
+
+    // Gmail is attempted only until one successful forward is recorded.
+    // If the SMTP sender retries the same Message-ID, this prevents a duplicate Gmail copy.
+    if (state.gmail?.status !== "fulfilled") {
+      state.gmail = {
+        status: "pending",
+        attempts: Number(state.gmail?.attempts || 0) + 1
       };
       try {
-        await env.MAIL_SETTINGS.put("email-routing-debug:" + mailboxKey, JSON.stringify(diagnostic));
+        await message.forward(gmailTarget);
+        state.gmail = {
+          status: "fulfilled",
+          attempts: state.gmail.attempts,
+          deliveredAt: new Date().toISOString()
+        };
       } catch (error) {
-        console.error("No se pudo guardar el diagnóstico de recepción:", error);
+        state.gmail = {
+          status: "rejected",
+          attempts: state.gmail.attempts,
+          error: errorText(error),
+          failedAt: new Date().toISOString()
+        };
       }
-      throw new Error(diagnostic.error);
+      await persistState();
     }
 
-    const results = await Promise.allSettled(
-      destinations.map((destination) => message.forward(destination))
-    );
+    const resendAttemptsThisRun = [];
+    let resendError = null;
+
+    // Resend gets one initial attempt and at most two retries. Gmail is never
+    // included in this retry loop.
+    if (state.resend?.status !== "fulfilled") {
+      const retryDelays = [350, 900];
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        state.resend = {
+          status: "pending",
+          attempts: Number(state.resend?.attempts || 0) + 1
+        };
+        try {
+          await message.forward(resendTarget);
+          state.resend = {
+            status: "fulfilled",
+            attempts: state.resend.attempts,
+            deliveredAt: new Date().toISOString()
+          };
+          resendAttemptsThisRun.push({
+            attempt,
+            status: "fulfilled",
+            at: state.resend.deliveredAt
+          });
+          await persistState();
+          resendError = null;
+          break;
+        } catch (error) {
+          resendError = errorText(error);
+          const failedAt = new Date().toISOString();
+          resendAttemptsThisRun.push({
+            attempt,
+            status: "rejected",
+            error: resendError,
+            at: failedAt
+          });
+          state.resend = {
+            status: "rejected",
+            attempts: state.resend.attempts,
+            error: resendError,
+            failedAt
+          };
+          await persistState();
+
+          if (isPermanentDestinationError(error) || attempt === 3) break;
+          await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt - 1]));
+        }
+      }
+    }
+
+    const gmailDelivered = state.gmail?.status === "fulfilled";
+    const resendDelivered = state.resend?.status === "fulfilled";
 
     const diagnostic = {
-      receivedAt: new Date().toISOString(),
+      receivedAt: state.receivedAt || new Date().toISOString(),
+      failedAt: (!gmailDelivered || !resendDelivered) ? new Date().toISOString() : null,
       envelopeTo: rawRecipient,
-      matchedAddress,
+      sender: String(message.from || ""),
+      messageId: messageId || null,
       mailboxKey,
-      resendTarget: resendTarget || null,
-      destinations,
-      forwards: results.map((result, index) => ({
-        destination: destinations[index],
-        status: result.status,
-        error: result.status === "rejected"
-          ? String(result.reason?.message || result.reason || "Error desconocido")
-          : null
-      }))
+      resendTarget,
+      gmail: state.gmail,
+      resend: {
+        ...state.resend,
+        attemptsThisRun: resendAttemptsThisRun
+      }
     };
-    try {
-      await env.MAIL_SETTINGS.put("email-routing-debug:" + mailboxKey, JSON.stringify(diagnostic));
-    } catch (error) {
-      console.error("No se pudo guardar el diagnóstico de recepción:", error);
+
+    if (!gmailDelivered || !resendDelivered) {
+      const failures = [];
+      if (!gmailDelivered) {
+        failures.push({ destination: "gmail", error: state.gmail?.error || "No se confirmó la entrega a Gmail." });
+      }
+      if (!resendDelivered) {
+        failures.push({ destination: "resend", error: resendError || state.resend?.error || "No se confirmó la entrega a Resend." });
+      }
+
+      const historyEntry = {
+        id: crypto.randomUUID(),
+        failedAt: new Date().toISOString(),
+        mailboxKey,
+        envelopeTo: rawRecipient,
+        sender: String(message.from || ""),
+        messageId: messageId || null,
+        gmail: state.gmail,
+        resend: diagnostic.resend,
+        failures
+      };
+
+      try {
+        await Promise.all([
+          env.MAIL_SETTINGS.put(
+            "email-routing-debug:" + mailboxKey,
+            JSON.stringify(diagnostic),
+            { expirationTtl: 90 * 24 * 60 * 60 }
+          ),
+          env.MAIL_SETTINGS.put(
+            "email-routing-history:" + mailboxKey + ":" +
+              String(Date.now()).padStart(13, "0") + ":" + historyEntry.id,
+            JSON.stringify(historyEntry),
+            { expirationTtl: 90 * 24 * 60 * 60 }
+          )
+        ]);
+      } catch (error) {
+        console.error("No se pudo guardar el historial de fallos de correo", {
+          mailboxKey, error: errorText(error)
+        });
+      }
+
+      console.error("RenovaH2O email delivery incomplete", {
+        mailboxKey,
+        envelopeTo: rawRecipient,
+        messageId: messageId || null,
+        gmail: state.gmail?.status,
+        resend: state.resend?.status,
+        failures
+      });
+
+      // The alert uses the existing verified Resend sending domain. It contains
+      // delivery metadata only; the original email body is never copied into the alert.
+      try {
+        await resendRequest(env, "/emails", {
+          method: "POST",
+          idempotencyKey: "routing-alert-" + historyEntry.id,
+          body: {
+            from: "RenovaH2O Alertas <info@renovah2o.com>",
+            to: [gmailTarget],
+            subject: "Aviso: copia de correo no entregada a RenovaH2O",
+            text: [
+              "El Worker de correo no pudo completar todas las copias del mensaje.",
+              "",
+              "Bandeja: " + mailboxKey,
+              "Destino original: " + rawRecipient,
+              "Remitente: " + String(message.from || "(no disponible)"),
+              "Copia Gmail: " + (gmailDelivered ? "entregada" : "fallida"),
+              "Copia Resend: " + (resendDelivered ? "entregada" : "fallida"),
+              "Error Resend: " + (resendError || state.resend?.error || "ninguno"),
+              "Intentos Resend en esta ejecución: " + resendAttemptsThisRun.length,
+              "Fecha: " + historyEntry.failedAt,
+              "",
+              "Revisa el historial de diagnóstico de mail.renovah2o.com."
+            ].join("\n")
+          }
+        });
+      } catch (error) {
+        console.error("No se pudo enviar el aviso de fallo de correo", {
+          mailboxKey, error: errorText(error)
+        });
+      }
+
+      // When Message-ID exists, propagate transient failures so the sender can retry;
+      // the next invocation will skip any destination already confirmed as delivered.
+      // Permanent Resend destination configuration errors are alerted and acknowledged,
+      // because retrying them cannot repair the destination configuration.
+      if (messageId && !gmailDelivered) {
+        throw new Error("No se pudo entregar la copia de correo a Gmail: " + state.gmail?.error);
+      }
+      if (messageId && !resendDelivered && !isPermanentDestinationError(resendError)) {
+        throw new Error("No se pudo entregar la copia a Resend tras tres intentos: " + resendError);
+      }
+      return;
     }
 
-    const failed = results.find((result) => result.status === "rejected");
-    if (failed) {
-      throw new Error(
-        "Falló el reenvío de correo: " +
-        String(failed.reason?.message || failed.reason || "Error desconocido")
+    try {
+      await env.MAIL_SETTINGS.put(
+        "email-routing-debug:" + mailboxKey,
+        JSON.stringify(diagnostic),
+        { expirationTtl: 90 * 24 * 60 * 60 }
       );
+    } catch (error) {
+      console.error("No se pudo guardar el diagnóstico de entrega", {
+        mailboxKey, error: errorText(error)
+      });
     }
   }
 };
