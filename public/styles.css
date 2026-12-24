@@ -486,3 +486,35 @@ body.composing { overflow:hidden; }
 @media (max-width:760px) {
   .compose-extra-recipient-fields { grid-template-columns:minmax(0,1fr); gap:2px; }
 }
+
+
+/* Mobile inbox switcher: the R mark opens the account picker. */
+.mobile-inbox-trigger {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+@media (min-width: 681px) {
+  .mobile-inbox-trigger { pointer-events: none; }
+}
+@media (max-width: 680px) {
+  .topbar { position: relative; z-index: 10; }
+  .mobile-inbox-menu {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 7px);
+    left: 12px;
+    width: min(340px, calc(100vw - 24px));
+    padding: 15px 12px 10px;
+    border: 1px solid #e7e7e7;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 14px 38px rgba(0,0,0,.16);
+  }
+  .mobile-inbox-menu .sidebar-label { padding: 0 9px; }
+  .mobile-inbox-menu .inbox-nav { display: grid; gap: 4px; margin: 9px 0 0; }
+  .mobile-inbox-menu .inbox-item { width: 100%; min-height: 53px; padding: 9px; }
+  .mobile-inbox-menu .inbox-copy strong { font-size: 12px; }
+  .mobile-inbox-menu .inbox-copy small { font-size: 10px; }
+}
