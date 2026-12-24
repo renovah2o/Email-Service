@@ -30,11 +30,15 @@
   <div id="app-shell" class="app-shell hidden">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark small">R</div>
+        <button id="mobile-inbox-button" class="brand-mark small mobile-inbox-trigger" type="button" aria-label="Seleccionar bandeja" aria-haspopup="true" aria-expanded="false" aria-controls="mobile-inbox-menu">R</button>
         <div>
           <strong>RenovaH2O</strong>
           <span>Mail</span>
         </div>
+      </div>
+      <div id="mobile-inbox-menu" class="mobile-inbox-menu hidden">
+        <p class="sidebar-label">CUENTAS</p>
+        <nav id="mobile-inbox-nav" class="inbox-nav" aria-label="Seleccionar bandeja"></nav>
       </div>
       <div class="topbar-actions">
         <span id="connection-status" class="connection-status"><i></i> Conectado</span>
