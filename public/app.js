@@ -24,6 +24,7 @@ const elements = {
   loginError: $("#login-error"),
   inboxNav: $("#inbox-nav"),
   mobileInboxNav: $("#mobile-inbox-nav"),
+  mobileFolderNav: $("#mobile-folder-nav"),
   mobileInboxMenu: $("#mobile-inbox-menu"),
   mobileInboxButton: $("#mobile-inbox-button"),
   threadList: $("#thread-list"),
@@ -210,6 +211,29 @@ function renderInboxNav() {
     `<option value="${escapeHtml(inbox.key)}">${escapeHtml(inbox.email)}</option>`
   ).join("");
   elements.composeFrom.value = state.activeInbox;
+  renderMobileFolderNav();
+}
+
+function renderMobileFolderNav() {
+  if (!elements.mobileFolderNav) return;
+  const folders = [
+    { key: "inbox", label: "Recibidos", icon: "▣" },
+    { key: "drafts", label: "Borradores", icon: "✎" },
+    { key: "sent", label: "Enviados", icon: "↗" },
+    { key: "archive", label: "Archivados", icon: "▤" },
+    { key: "spam", label: "Spam", icon: "!" },
+    { key: "trash", label: "Papelera", icon: "⌫" }
+  ];
+  elements.mobileFolderNav.innerHTML = folders.map((folder) => {
+    const active = state.folder === folder.key;
+    return `
+      <button class="folder-button mobile-folder-button ${active ? "active" : ""}" data-folder="${folder.key}" type="button" ${active ? 'aria-current="page"' : ""}>
+        <span class="folder-icon">${folder.icon}</span>
+        <span>${folder.label}</span>
+        ${folder.key === "inbox" ? '<span id="mobile-unread-count" class="count"></span>' : ""}
+      </button>
+    `;
+  }).join("");
 }
 
 function folderTitle(folder) {
@@ -228,8 +252,11 @@ function setFolder(folder) {
   state.selectedThreadId = null;
   state.selectedThread = null;
 
-  document.querySelectorAll(".folder-button").forEach((button) => {
-    button.classList.toggle("active", button.dataset.folder === folder);
+  document.querySelectorAll(".folder-button, .mobile-folder-button").forEach((button) => {
+    const active = button.dataset.folder === folder;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
 
   elements.listTitle.textContent = folderTitle(folder);
@@ -271,7 +298,9 @@ function renderThreads() {
     ? state.threads.length + (isDrafts ? (state.threads.length === 1 ? " borrador" : " borradores") : (state.threads.length === 1 ? " mensaje" : " mensajes"))
     : "";
   const unreadCount = state.threads.filter((thread) => thread.read === false).length;
-  $("#unread-count").textContent = unreadCount ? String(unreadCount) : "";
+  const unreadText = unreadCount ? String(unreadCount) : "";
+  $("#unread-count").textContent = unreadText;
+  $("#mobile-unread-count")?.replaceChildren(document.createTextNode(unreadText));
 
   if (!state.threads.length) {
     elements.threadList.innerHTML = `
@@ -939,6 +968,15 @@ document.querySelectorAll(".folder-button").forEach((button) => {
     elements.appShell.classList.remove("show-message-mobile");
     setFolder(button.dataset.folder);
   });
+});
+
+elements.mobileFolderNav?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-folder]");
+  if (!button) return;
+  elements.appShell.classList.remove("show-message-mobile");
+  elements.mobileInboxMenu.classList.add("hidden");
+  elements.mobileInboxButton.setAttribute("aria-expanded", "false");
+  setFolder(button.dataset.folder);
 });
 
 elements.threadList.addEventListener("click", (event) => {
