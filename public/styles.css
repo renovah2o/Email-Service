@@ -257,6 +257,9 @@ button { cursor: pointer; }
 .empty-message p { margin: 9px auto 0; font-size: 12px; line-height: 1.7; }
 .message-toolbar { min-height: 58px; display: flex; align-items: center; justify-content: flex-end; padding: 0 25px; border-bottom: 1px solid #eee; }
 .message-actions { display: flex; align-items: center; gap: 7px; }
+.reply-action { color: #0071e3; font-weight: 700; }
+.reply-action:hover { background: rgba(0,113,227,.08); color: #005bb8; }
+.reply-action:disabled { opacity: .4; cursor: not-allowed; }
 .text-action { padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: #686868; font-size: 11px; }
 .text-action:hover { background: #f4f4f4; color: #111; }
 .danger-text { color: #b94b4b; }
@@ -333,7 +336,9 @@ button { cursor: pointer; }
   .show-message-mobile .message-pane { display: block; }
   .mobile-only { display: inline-grid; }
   .message-toolbar { justify-content: space-between; padding: 0 12px; }
-  .message-actions { gap: 2px; }
+  .message-actions { gap: 2px; flex-wrap: nowrap; }
+  .message-actions .text-action { white-space: nowrap; padding-right: 6px; padding-left: 6px; }
+  .message-actions .reply-action span { display: none; }
   .text-action { padding: 8px 7px; font-size: 10px; }
   .conversation-heading { display: block; padding: 22px 17px 16px; }
   .conversation-heading h1 { font-size: 19px; }
