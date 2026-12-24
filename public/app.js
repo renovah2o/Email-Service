@@ -248,6 +248,7 @@ function folderTitle(folder) {
 }
 
 function setFolder(folder) {
+  elements.appShell.classList.remove("show-message-mobile");
   state.folder = folder;
   state.selectedThreadId = null;
   state.selectedThread = null;
