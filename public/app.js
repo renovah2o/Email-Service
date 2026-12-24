@@ -645,6 +645,9 @@ function openReplyComposer(inbox, thread, latest) {
   elements.composeFrom.disabled = true;
   $("#compose-title").textContent = "Responder correo";
   elements.composeReplySummary.textContent = "Desde: " + inbox.email + "   ·   Para: " + String(latest.from || "").trim();
+  elements.composeCc.value = "";
+  elements.composeBcc.value = "";
+  setRecipientFieldsExpanded(false);
   $("#compose-error").textContent = "";
   $("#compose-reply-all").checked = false;
   configureComposeMode("reply");
@@ -759,8 +762,12 @@ async function submitCompose(event) {
     $("#compose-error").textContent = "Indica al menos una dirección válida en Para.";
     return;
   }
-  if (!replyContext && !validRecipientInput([...cc, ...bcc])) {
+  if (!validRecipientInput([...cc, ...bcc])) {
     $("#compose-error").textContent = "Revisa las direcciones de CC y BCC.";
+    return;
+  }
+  if (replyContext && cc.length + bcc.length >= 50) {
+    $("#compose-error").textContent = "En una respuesta, CC y BCC deben sumar menos de 50 direcciones.";
     return;
   }
   if (!replyContext && to.length + cc.length + bcc.length > 50) {
@@ -778,7 +785,13 @@ async function submitCompose(event) {
     if (replyContext) {
       await api("/api/inboxes/" + key + "/threads/" + replyContext.threadId + "/reply/" + replyContext.emailId, {
         method: "POST",
-        body: JSON.stringify({ text: content.text, html: content.html, replyAll: $("#compose-reply-all").checked })
+        body: JSON.stringify({
+          text: content.text,
+          html: content.html,
+          ...(cc.length ? { cc } : {}),
+          ...(bcc.length ? { bcc } : {}),
+          replyAll: $("#compose-reply-all").checked
+        })
       });
       const threadId = replyContext.threadId;
       closeCompose();
