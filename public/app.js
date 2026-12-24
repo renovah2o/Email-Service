@@ -737,9 +737,13 @@ async function openDraftFromLocation() {
   elements.searchInput.value = "";
   elements.clearSearch.classList.add("hidden");
   renderInboxNav();
-  document.querySelectorAll(".folder-button").forEach((button) => {
-    button.classList.toggle("active", button.dataset.folder === "drafts");
+  document.querySelectorAll(".folder-button, .mobile-folder-button").forEach((button) => {
+    const active = button.dataset.folder === "drafts";
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
+  renderMobileFolderNav();
   elements.listTitle.textContent = folderTitle("drafts");
   history.replaceState({}, "", window.location.pathname);
   await refreshThreads();
@@ -839,7 +843,13 @@ async function submitCompose(event) {
       state.activeDraftId = null;
       closeCompose();
       state.folder = "sent";
-      document.querySelectorAll(".folder-button").forEach((item) => item.classList.toggle("active", item.dataset.folder === "sent"));
+      document.querySelectorAll(".folder-button, .mobile-folder-button").forEach((item) => {
+        const active = item.dataset.folder === "sent";
+        item.classList.toggle("active", active);
+        if (active) item.setAttribute("aria-current", "page");
+        else item.removeAttribute("aria-current");
+      });
+      renderMobileFolderNav();
       elements.listTitle.textContent = folderTitle("sent");
       state.activeInbox = key;
       showToast("Correo enviado desde " + (activeInbox()?.email || key) + ".");
