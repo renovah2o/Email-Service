@@ -401,17 +401,192 @@ async function refreshThreads() {
 }
 
 function emailDocument(html) {
-  const safeStyle = "<style>body{font-family:Arial,sans-serif;color:#222;line-height:1.55;font-size:14px;margin:18px;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}a{color:#1769d2}</style>";
-  const csp = '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src https: data:; font-src data:; form-action &#39;none&#39;; base-uri &#39;none&#39;">';
-  return '<!doctype html><html><head><meta charset="utf-8">' + csp + safeStyle + '</head><body>' + html + '</body></html>';
+  const parsed = new DOMParser().parseFromString(String(html || ""), "text/html");
+
+  // Email HTML is untrusted. Strip executable and interactive elements before
+  // serializing it into the sandboxed srcdoc document.
+  parsed.querySelectorAll([
+    "script", "noscript", "form", "input", "button", "select", "option",
+    "textarea", "iframe", "frame", "frameset", "object", "embed", "applet",
+    "portal", "base", "meta[http-equiv='refresh']",
+    "meta[http-equiv='content-security-policy']"
+  ].join(",")).forEach((node) => node.remove());
+
+  parsed.querySelectorAll("*").forEach((node) => {
+    [...node.attributes].forEach((attribute) => {
+      const name = attribute.name.toLowerCase();
+      if (
+        name.startsWith("on") ||
+        ["srcdoc", "action", "formaction", "ping", "autofocus"].includes(name)
+      ) {
+        node.removeAttribute(attribute.name);
+      }
+    });
+
+    if (node.hasAttribute("style")) {
+      node.setAttribute("style", sanitizeEmailCss(node.getAttribute("style")));
+    }
+
+    if (node.hasAttribute("href")) {
+      const safeHref = safeEmailLink(node.getAttribute("href"));
+      if (safeHref) {
+        node.setAttribute("href", safeHref);
+        if (node.tagName === "A") {
+          node.setAttribute("target", "_blank");
+          node.setAttribute("rel", "noopener noreferrer");
+        }
+      } else {
+        node.removeAttribute("href");
+      }
+    }
+
+    if (node.hasAttribute("src")) {
+      const safeSrc = safeEmailImageUrl(node.getAttribute("src"));
+      if (safeSrc) node.setAttribute("src", safeSrc);
+      else node.removeAttribute("src");
+    }
+
+    if (node.hasAttribute("srcset")) {
+      // Keep the normal src as a fallback. The srcset parser's comma grammar
+      // is ambiguous for data URIs, so do not copy untrusted candidates.
+      node.removeAttribute("srcset");
+    }
+
+    if (node.tagName === "LINK") {
+      const rel = String(node.getAttribute("rel") || "").toLowerCase().split(/\s+/);
+      const href = safeEmailStylesheetUrl(node.getAttribute("href"));
+      if (!rel.includes("stylesheet") || !href) node.remove();
+      else node.setAttribute("href", href);
+    }
+
+    if (node.tagName === "STYLE") {
+      node.textContent = sanitizeEmailCss(node.textContent || "");
+    }
+  });
+
+  // These are deliberately low-specificity defaults. Mail-provided inline
+  // styles, typography, table widths and line-height take precedence.
+  const defaults = parsed.createElement("style");
+  defaults.textContent = [
+    ":where(html,body){min-height:100%;}",
+    ":where(body){margin:18px;overflow-wrap:anywhere;}",
+    ":where(img){max-width:100%;height:auto;}"
+  ].join("");
+  const csp = parsed.createElement("meta");
+  csp.httpEquiv = "Content-Security-Policy";
+  csp.content = "default-src 'none'; script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; style-src 'unsafe-inline' https:; font-src https: data:; img-src https: data:; media-src https: data:; upgrade-insecure-requests";
+  const referrer = parsed.createElement("meta");
+  referrer.name = "referrer";
+  referrer.content = "no-referrer";
+
+  if (!parsed.head) {
+    const head = parsed.createElement("head");
+    parsed.documentElement.insertBefore(head, parsed.body || null);
+  }
+  parsed.head.prepend(csp, referrer, defaults);
+  return "<!doctype html>\n" + parsed.documentElement.outerHTML;
+}
+
+function sanitizeEmailCss(value) {
+  return String(value || "")
+    .replace(/expression\s*\([^)]*\)/gi, "")
+    .replace(/-moz-binding\s*:[^;]+;?/gi, "")
+    .replace(/url\(\s*(['"]?)\s*(?:javascript:|vbscript:|data:text\/html)[^)]*\)/gi, "none")
+    .replace(/http:\/\//gi, "https://");
+}
+
+function safeEmailImageUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw || /^cid:/i.test(raw)) return "";
+  if (/^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,/i.test(raw)) return raw;
+  try {
+    const url = new URL(raw, window.location.origin);
+    if (url.protocol === "http:") url.protocol = "https:";
+    if (url.protocol !== "https:") return "";
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+function safeEmailStylesheetUrl(value) {
+  const raw = String(value || "").trim();
+  try {
+    const url = new URL(raw, window.location.origin);
+    if (url.protocol === "http:") url.protocol = "https:";
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+function safeEmailLink(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (/^(?:mailto:|tel:)/i.test(raw)) return raw;
+  try {
+    const url = new URL(raw, window.location.origin);
+    return ["https:", "http:"].includes(url.protocol) ? url.href : "";
+  } catch {
+    return "";
+  }
 }
 
 function messageBody(message) {
   if (message.html) {
-    return '<iframe class="email-frame" sandbox="" title="Contenido del correo" srcdoc="' +
+    return '<iframe class="email-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Contenido del correo" loading="lazy" referrerpolicy="no-referrer" srcdoc="' +
       escapeHtml(emailDocument(message.html)).replace(/&#039;/g, "&#39;") + '"></iframe>';
   }
   return '<div class="plain-message">' + escapeHtml(message.text || "Este mensaje no contiene texto visible.") + '</div>';
+}
+
+function fitEmailFrames() {
+  elements.messagePane.querySelectorAll(".email-frame").forEach((frame) => {
+    let attached = false;
+
+    const measure = () => {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        const body = doc.body;
+        const root = doc.documentElement;
+        const height = Math.ceil(Math.max(
+          body?.scrollHeight || 0,
+          body?.offsetHeight || 0,
+          root?.scrollHeight || 0,
+          root?.offsetHeight || 0
+        ));
+        if (height > 0) frame.style.height = Math.min(Math.max(height + 8, 150), 24000) + "px";
+      } catch {
+        // Keep the minimum height if the browser does not expose the frame.
+      }
+    };
+
+    const attach = () => {
+      if (attached) return;
+      attached = true;
+      try {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        if (typeof ResizeObserver !== "undefined") {
+          const observer = new ResizeObserver(measure);
+          if (doc.documentElement) observer.observe(doc.documentElement);
+          if (doc.body) observer.observe(doc.body);
+        }
+        doc.querySelectorAll("img").forEach((image) => {
+          image.addEventListener("load", measure);
+          image.addEventListener("error", measure);
+        });
+        doc.fonts?.ready?.then(measure).catch(() => {});
+        measure();
+      } catch {
+        // The sandbox remains isolated; measurement is best-effort only.
+      }
+    };
+
+    frame.addEventListener("load", attach);
+    if (frame.contentDocument?.readyState === "complete") attach();
+  });
 }
 
 function renderThread(detail) {
@@ -475,6 +650,7 @@ function renderThread(detail) {
     if (latest) openReplyComposer(inbox, thread, latest);
   });
 
+  fitEmailFrames();
   elements.appShell.classList.add("show-message-mobile");
 }
 
