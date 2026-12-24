@@ -392,3 +392,87 @@ button { cursor: pointer; }
   .compose-card-wide .compose-actions .button { width:100%; }
   .editor-toolbar button { width:29px; }
 }
+
+
+/* Full-page rich HTML composer */
+body.composing { overflow:hidden; }
+.compose-page {
+  position:fixed; z-index:40; inset:0;
+  display:flex; flex-direction:column;
+  min-width:0; min-height:0;
+  background:#f7f8fa; color:#171717;
+}
+.compose-page-header {
+  min-height:72px; display:flex; align-items:center; justify-content:space-between;
+  gap:18px; padding:0 34px; border-bottom:1px solid #e8e8e8; background:#fff;
+}
+.compose-page-brand { display:flex; align-items:center; gap:11px; }
+.compose-page-brand > div:last-child { display:grid; gap:2px; }
+.compose-page-brand strong { font-size:14px; }
+.compose-page-brand span { color:#888; font-size:11px; }
+.compose-page-header-actions { display:flex; align-items:center; gap:16px; }
+.compose-page-label { color:#888; font-size:10px; font-weight:750; letter-spacing:.12em; }
+.compose-page-form { min-height:0; flex:1; display:flex; flex-direction:column; }
+.compose-page-scroll { min-height:0; flex:1; overflow-y:auto; padding:34px 28px 28px; }
+.compose-page-content { width:min(100%,1080px); margin:0 auto; }
+.compose-page-title-row { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:24px; }
+.compose-page-title-row h1 { margin:0; font-size:28px; font-weight:720; letter-spacing:-.045em; }
+.compose-page-title-row .muted { margin:0 0 4px; }
+.compose-envelope {
+  display:grid; grid-template-columns:minmax(220px,.85fr) minmax(300px,1.5fr);
+  gap:4px 20px; padding:22px 24px;
+  border:1px solid #e5e7eb; border-radius:12px; background:#fff;
+}
+.compose-page label { display:block; margin:12px 0 7px; color:#4c4c4c; font-size:12px; font-weight:650; }
+.compose-page input:not([type="checkbox"]), .compose-page select {
+  width:100%; min-height:44px; padding:11px 13px;
+  border:1px solid #dedede; border-radius:8px; background:#fff; color:#111; outline:none;
+}
+.compose-page input:focus, .compose-page select:focus { border-color:#0071e3; box-shadow:0 0 0 3px rgba(0,113,227,.09); }
+#compose-from-wrap { grid-column:1; }
+#compose-to-wrap { grid-column:2; }
+#compose-subject-wrap { grid-column:1/-1; }
+.compose-page .compose-reply-summary { grid-column:1/-1; margin:8px 0 2px; }
+.compose-message-section { margin-top:22px; }
+.compose-page .editor-heading { margin:0 0 8px; }
+.compose-page .editor-toolbar { border:1px solid #dedede; border-bottom:0; background:#fafafa; }
+.compose-page .compose-editor {
+  min-height:280px; max-height:none; overflow:visible; padding:22px;
+  border:1px solid #dedede; border-radius:0 0 9px 9px; background:#fff; font-size:14px;
+}
+.compose-page .compose-body-content { min-height:220px; }
+.compose-signature-preview-wrap {
+  margin-top:18px; border:1px solid #e5e7eb; border-radius:10px; overflow:hidden; background:#fff;
+}
+.compose-signature-preview-heading {
+  display:flex; align-items:center; justify-content:space-between; padding:10px 14px;
+  border-bottom:1px solid #eee; color:#777; font-size:10px; font-weight:700;
+  letter-spacing:.06em; text-transform:uppercase;
+}
+.compose-signature-preview-heading span:last-child { color:#aaa; font-weight:500; }
+#compose-signature-preview { display:block; width:100%; min-height:260px; border:0; background:#fff; }
+.compose-page .reply-all-wrap { margin-top:18px; }
+.compose-page .compose-preview-note { margin:16px 0 4px; font-size:11px; }
+.compose-page-footer {
+  min-height:76px; display:flex; align-items:center; justify-content:space-between;
+  gap:18px; padding:13px 34px; border-top:1px solid #e7e7e7; background:#fff;
+}
+.compose-page-footer-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; }
+.compose-page-footer .button { min-width:145px; }
+@media (max-width:760px) {
+  .compose-page-header { min-height:60px; padding:0 14px; }
+  .compose-page-label { display:none; }
+  .compose-page-header-actions { gap:8px; }
+  .compose-page-header-actions .button { min-height:36px; padding:0 12px; }
+  .compose-page-scroll { padding:22px 12px; }
+  .compose-page-title-row { display:block; margin-bottom:17px; }
+  .compose-page-title-row h1 { font-size:23px; }
+  .compose-page-title-row .muted { margin-top:7px; }
+  .compose-envelope { grid-template-columns:minmax(0,1fr); gap:2px; padding:15px; }
+  #compose-from-wrap, #compose-to-wrap, #compose-subject-wrap { grid-column:1; }
+  .compose-page .compose-editor { min-height:220px; padding:15px; }
+  .compose-page-footer { align-items:stretch; flex-direction:column; padding:12px 14px; gap:9px; }
+  .compose-page-footer-actions { display:grid; grid-template-columns:1fr; }
+  .compose-page-footer .button { width:100%; }
+  .compose-page-footer > .muted { text-align:center; }
+}
