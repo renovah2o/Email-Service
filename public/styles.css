@@ -437,20 +437,12 @@ body.composing { overflow:hidden; }
 .compose-page .editor-heading { margin:0 0 8px; }
 .compose-page .editor-toolbar { border:1px solid #dedede; border-bottom:0; background:#fafafa; }
 .compose-page .compose-editor {
-  min-height:280px; max-height:none; overflow:visible; padding:22px;
+  min-height:280px; max-height:none; overflow:visible; padding:18px;
   border:1px solid #dedede; border-radius:0 0 9px 9px; background:#fff; font-size:14px;
 }
-.compose-page .compose-body-content { min-height:220px; }
-.compose-signature-preview-wrap {
-  margin-top:18px; border:1px solid #e5e7eb; border-radius:10px; overflow:hidden; background:#fff;
-}
-.compose-signature-preview-heading {
-  display:flex; align-items:center; justify-content:space-between; padding:10px 14px;
-  border-bottom:1px solid #eee; color:#777; font-size:10px; font-weight:700;
-  letter-spacing:.06em; text-transform:uppercase;
-}
-.compose-signature-preview-heading span:last-child { color:#aaa; font-weight:500; }
-#compose-signature-preview { display:block; width:100%; min-height:260px; border:0; background:#fff; }
+.compose-page .compose-body-content { min-height:220px; line-height:1.55; }
+.compose-body-content [data-renovah2o-signature="true"] { max-width:100%; }
+.compose-body-content [data-renovah2o-signature="true"] table { max-width:100%; }
 .compose-page .reply-all-wrap { margin-top:18px; }
 .compose-page .compose-preview-note { margin:16px 0 4px; font-size:11px; }
 .compose-page-footer {

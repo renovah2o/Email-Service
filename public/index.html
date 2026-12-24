@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#111111">
   <title>RenovaH2O Mail</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=20261224-fullpage-richhtml">
-  <script src="/app.js?v=20261224-fullpage-richhtml" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=20261224-inline-signature-v2">
+  <script src="/app.js?v=20261224-inline-signature-v2" defer></script>
 </head>
 <body>
   <div id="login-screen" class="login-screen">
@@ -169,19 +169,12 @@
               <div class="compose-body-content" data-email-body contenteditable="true"></div>
             </div>
 
-            <div id="compose-signature-wrap" class="compose-signature-preview-wrap hidden">
-              <div class="compose-signature-preview-heading">
-                <span>Firma incluida</span>
-                <span>HTML original</span>
-              </div>
-              <iframe id="compose-signature-preview" title="Vista HTML de la firma" sandbox="allow-same-origin"></iframe>
-            </div>
           </section>
 
           <div id="reply-all-wrap" class="reply-all-wrap hidden">
             <label class="reply-all-label"><input id="compose-reply-all" type="checkbox"> Responder a todos</label>
           </div>
-          <p class="compose-preview-note">La firma se muestra como HTML independiente y se adjunta al mensaje conservando su diseño, bordes, líneas, imágenes y enlaces.</p>
+          <p class="compose-preview-note">La firma aparece integrada al final del mensaje, tal como se enviará al destinatario.</p>
           <p id="compose-error" class="form-error" role="alert"></p>
         </div>
       </div>

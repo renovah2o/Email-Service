@@ -540,49 +540,40 @@ function draftHtmlFromText(value) {
   return body ? "<p>" + body + "</p>" : "<p><br></p>";
 }
 
-function composeSignatureDocument(html) {
-  const csp = '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src https: data:; style-src &#39;unsafe-inline&#39;; font-src data:; form-action &#39;none&#39;; base-uri &#39;none&#39;">';
-  const style = "<style>html,body{margin:0;padding:0;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}a{color:inherit}</style>";
-  return "<!doctype html><html><head><meta charset=\"utf-8\">" + csp + style + "</head><body>" + html + "</body></html>";
-}
-
-function resizeComposeSignaturePreview() {
-  const frame = elements.composeSignaturePreview;
-  if (!frame) return;
-  try {
-    const doc = frame.contentDocument;
-    if (!doc) return;
-    const height = Math.max(doc.documentElement?.scrollHeight || 0, doc.body?.scrollHeight || 0, doc.documentElement?.offsetHeight || 0, doc.body?.offsetHeight || 0);
-    if (height) frame.style.height = Math.max(260, height + 12) + "px";
-    doc.querySelectorAll("img").forEach((img) => { if (!img.complete) img.addEventListener("load", resizeComposeSignaturePreview, { once: true }); });
-  } catch { frame.style.height = "440px"; }
-}
-
 function renderComposeSignaturePreview() {
-  const frame = elements.composeSignaturePreview;
-  const wrap = elements.composeSignatureWrap;
-  if (!frame || !wrap) return;
+  const bodyNode = elements.composeBody.querySelector("[data-email-body]");
+  if (!bodyNode) return;
+
+  bodyNode.querySelectorAll('[data-renovah2o-signature="true"]').forEach((node) => node.remove());
+
   const html = state.signature?.enabled !== false ? String(state.signature?.html || "") : "";
-  wrap.classList.toggle("hidden", !html);
-  if (!html) { frame.removeAttribute("srcdoc"); return; }
-  frame.style.height = "440px";
-  frame.onload = () => window.requestAnimationFrame(resizeComposeSignaturePreview);
-  frame.srcdoc = composeSignatureDocument(html);
+  if (!html) return;
+
+  const signature = document.createElement("div");
+  signature.setAttribute("data-renovah2o-signature", "true");
+  signature.setAttribute("contenteditable", "false");
+  signature.setAttribute("style", "margin-top:24px;padding-top:16px");
+  signature.innerHTML = html;
+  bodyNode.appendChild(signature);
 }
 
 function setComposeEditor(bodyHtml = "") {
   const body = stripSignatureFromHtml(bodyHtml) || "<p><br></p>";
-  elements.composeBody.innerHTML = '<div class="compose-body-content" data-email-body contenteditable="true" style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7;min-height:220px;outline:none;overflow-wrap:anywhere">' + body + "</div>";
+  elements.composeBody.innerHTML = '<div class="compose-body-content" data-email-body contenteditable="true" style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.55;min-height:220px;outline:none;overflow-wrap:anywhere">' + body + "</div>";
   renderComposeSignaturePreview();
 }
 
 function getComposeContent() {
   const bodyNode = elements.composeBody.querySelector("[data-email-body]");
   if (!bodyNode) return { text: "", html: "" };
-  const html = bodyNode.innerHTML.trim();
+
+  const contentNode = bodyNode.cloneNode(true);
+  contentNode.querySelectorAll('[data-renovah2o-signature="true"]').forEach((node) => node.remove());
+  const html = contentNode.innerHTML.trim();
+
   return {
     text: plainTextFromHtml(html),
-    html: '<div data-renova-body="true" style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7">' + html + "</div>"
+    html: '<div data-renova-body="true" style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.55">' + html + "</div>"
   };
 }
 
