@@ -9,7 +9,8 @@ const state = {
   search: "",
   searchTimer: null,
   activeDraftId: null,
-  originalDraftText: ""
+  originalDraftText: "",
+  signature: { enabled: true, html: "", text: "" }
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -30,6 +31,10 @@ const elements = {
   composeModal: $("#compose-modal"),
   composeForm: $("#compose-form"),
   composeFrom: $("#compose-from"),
+  signatureModal: $("#signature-modal"),
+  signatureHtml: $("#signature-html"),
+  signatureEnabled: $("#signature-enabled"),
+  signaturePreview: $("#signature-preview"),
   toast: $("#toast"),
   connectionStatus: $("#connection-status")
 };
@@ -489,6 +494,53 @@ async function updateThread(action) {
   }
 }
 
+function renderSignaturePreview() {
+  const html = elements.signatureEnabled.checked
+    ? elements.signatureHtml.value
+    : '<p style="font:13px Arial;color:#777">La firma está desactivada.</p>';
+  elements.signaturePreview.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https: data:; style-src \'unsafe-inline\';"><style>body{margin:12px;font-family:Arial,sans-serif;color:#222;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style></head><body>' + html + '</body></html>';
+}
+
+async function openSignatureSettings() {
+  try {
+    const result = await api("/api/signature");
+    const signature = result.data || result;
+    state.signature = signature;
+    elements.signatureEnabled.checked = signature.enabled !== false;
+    elements.signatureHtml.value = signature.html || "";
+    $("#signature-error").textContent = "";
+    renderSignaturePreview();
+    elements.signatureModal.classList.remove("hidden");
+  } catch (error) {
+    showToast("No se pudo abrir la configuración: " + error.message, true);
+  }
+}
+
+async function saveSignatureSettings(event) {
+  event.preventDefault();
+  const button = $("#signature-form button[type='submit']");
+  button.disabled = true;
+  button.textContent = "Guardando…";
+  $("#signature-error").textContent = "";
+  try {
+    const result = await api("/api/signature", {
+      method: "POST",
+      body: JSON.stringify({
+        enabled: elements.signatureEnabled.checked,
+        html: elements.signatureHtml.value
+      })
+    });
+    state.signature = result.data || result;
+    elements.signatureModal.classList.add("hidden");
+    showToast("Firma guardada. Se aplicará automáticamente al enviar.");
+  } catch (error) {
+    $("#signature-error").textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Guardar firma";
+  }
+}
+
 function openCompose() {
   state.activeDraftId = null;
   state.originalDraftText = "";
@@ -517,11 +569,7 @@ function plainTextFromHtml(value) {
 
 function draftHtmlFromText(value) {
   const body = escapeHtml(value).replace(/\n/g, "<br>");
-  return '<div style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7">' +
-    '<div style="border-bottom:2px solid #111;padding:0 0 14px;margin-bottom:22px"><strong>RenovaH2O</strong><br><span style="color:#777;font-size:11px">Hidrolavado comercial y residencial</span></div>' +
-    '<div>' + body + '</div>' +
-    '<div style="border-top:1px solid #e5e5e5;margin-top:24px;padding-top:15px;color:#666;font-size:11px">Panamá · +507 6351-8111 · <a href="https://renovah2o.com">www.RenovaH2O.com</a></div>' +
-    '</div>';
+  return '<div style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7">' + body + '</div>';
 }
 
 async function openDraft(draftId) {
@@ -741,6 +789,13 @@ elements.clearSearch.addEventListener("click", () => {
 });
 
 $("#refresh-button").addEventListener("click", refreshThreads);
+$("#signature-settings-button").addEventListener("click", openSignatureSettings);
+$("#signature-form").addEventListener("submit", saveSignatureSettings);
+elements.signatureHtml.addEventListener("input", renderSignaturePreview);
+elements.signatureEnabled.addEventListener("change", renderSignaturePreview);
+document.querySelectorAll("[data-close-signature]").forEach((button) => {
+  button.addEventListener("click", () => elements.signatureModal.classList.add("hidden"));
+});
 $("#compose-button").addEventListener("click", openCompose);
 $("#compose-form").addEventListener("submit", submitCompose);
 $("#compose-save").addEventListener("click", async () => {
