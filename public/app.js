@@ -500,7 +500,7 @@ function safeEmailImageUrl(value) {
   if (!raw || /^cid:/i.test(raw)) return "";
   if (/^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,/i.test(raw)) return raw;
   try {
-    const url = new URL(raw, window.location.origin);
+    const url = new URL(raw.startsWith("//") ? "https:" + raw : raw);
     if (url.protocol === "http:") url.protocol = "https:";
     if (url.protocol !== "https:") return "";
     return url.href;
@@ -512,7 +512,7 @@ function safeEmailImageUrl(value) {
 function safeEmailStylesheetUrl(value) {
   const raw = String(value || "").trim();
   try {
-    const url = new URL(raw, window.location.origin);
+    const url = new URL(raw.startsWith("//") ? "https:" + raw : raw);
     if (url.protocol === "http:") url.protocol = "https:";
     return url.protocol === "https:" ? url.href : "";
   } catch {
@@ -525,7 +525,7 @@ function safeEmailLink(value) {
   if (!raw) return "";
   if (/^(?:mailto:|tel:)/i.test(raw)) return raw;
   try {
-    const url = new URL(raw, window.location.origin);
+    const url = new URL(raw.startsWith("//") ? "https:" + raw : raw);
     return ["https:", "http:"].includes(url.protocol) ? url.href : "";
   } catch {
     return "";
