@@ -266,15 +266,21 @@ button { cursor: pointer; }
 .conversation-date { color: #999; font-size: 10px; }
 .conversation-date { flex: 0 0 auto; padding-top: 7px; }
 .messages { padding: 0 14px; }
-.email-message { padding: 22px 0 25px; border-bottom: 1px solid #eee; }
+.email-message { padding: 0; border-bottom: 1px solid #eee; }
+.email-message-summary { min-height: 70px; padding: 17px 0; cursor: pointer; list-style: none; }
+.email-message-summary::-webkit-details-marker { display: none; }
+.email-message-summary::marker { content: ""; }
+.email-message-summary:hover { background: #fafafa; }
+.email-message[open] .message-snippet { display: none; }
+.email-message-content { padding: 0 0 25px 45px; }
 .email-message-header { display: flex; align-items: center; gap: 10px; }
 .message-avatar { width: 35px; height: 35px; background: #f0f0f0; }
 .email-sender { min-width: 0; flex: 1; display: grid; gap: 3px; }
 .email-sender strong { overflow: hidden; color: #222; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .email-sender span { overflow: hidden; color: #999; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .email-message-header time { flex: 0 0 auto; color: #999; font-size: 10px; }
-.email-recipients { margin: 10px 0 14px 45px; color: #999; font-size: 10px; }
-.email-body { margin-left: 45px; color: #333; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.email-recipients { margin: 0 0 14px; color: #999; font-size: 10px; }
+.email-body { margin-left: 0; color: #333; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 .email-frame { width: 100%; min-height: 150px; border: 0; background: #fff; }
 .plain-message { white-space: pre-wrap; overflow-wrap: anywhere; }
 .attachments { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0 0 45px; }
