@@ -540,3 +540,15 @@ body.composing { overflow:hidden; }
     font-size: 12px;
   }
 }
+
+
+/* Sandboxed email document: size is measured from its content. */
+.email-frame {
+  display: block;
+  width: 100%;
+  min-height: 150px;
+  height: 150px;
+  border: 0;
+  background: #fff;
+  overflow: hidden;
+}
