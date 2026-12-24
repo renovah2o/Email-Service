@@ -10,7 +10,8 @@ const state = {
   searchTimer: null,
   activeDraftId: null,
   originalDraftText: "",
-  signature: { enabled: true, html: "", text: "" }
+  signature: { enabled: true, html: "", text: "" },
+  replyContext: null
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -31,6 +32,14 @@ const elements = {
   composeModal: $("#compose-modal"),
   composeForm: $("#compose-form"),
   composeFrom: $("#compose-from"),
+  composeBody: $("#compose-body"),
+  composeTo: $("#compose-to"),
+  composeSubject: $("#compose-subject"),
+  composeFromWrap: $("#compose-from-wrap"),
+  composeToWrap: $("#compose-to-wrap"),
+  composeSubjectWrap: $("#compose-subject-wrap"),
+  composeReplySummary: $("#compose-reply-summary"),
+  replyAllWrap: $("#reply-all-wrap"),
   signatureModal: $("#signature-modal"),
   signatureHtml: $("#signature-html"),
   signatureEnabled: $("#signature-enabled"),
@@ -330,7 +339,7 @@ async function refreshThreads() {
 
 function emailDocument(html) {
   const safeStyle = "<style>body{font-family:Arial,sans-serif;color:#222;line-height:1.55;font-size:14px;margin:18px;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}a{color:#1769d2}</style>";
-  const csp = '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; font-src data:; form-action &#39;none&#39;; base-uri &#39;none&#39;">';
+  const csp = '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src https: data:; font-src data:; form-action &#39;none&#39;; base-uri &#39;none&#39;">';
   return '<!doctype html><html><head><meta charset="utf-8">' + csp + safeStyle + '</head><body>' + html + '</body></html>';
 }
 
@@ -389,55 +398,18 @@ function renderThread(detail) {
         </article>
       `).join("")}
     </div>
-    <form id="reply-form" class="reply-composer">
-      <div class="reply-heading">
-        <strong>Responder</strong>
-        <span>Desde ${escapeHtml(inbox?.email || "")}</span>
-      </div>
-      <textarea name="body" rows="5" placeholder="Escribe tu respuesta…" required></textarea>
-      <div class="reply-footer">
-        <label class="reply-all-label"><input type="checkbox" name="replyAll"> Responder a todos</label>
-        <button class="button button-primary" type="submit" ${latest ? "" : "disabled"}>Enviar respuesta <span>↗</span></button>
-      </div>
-      <p class="form-error" id="reply-error" role="alert"></p>
-    </form>
+    <div class="reply-composer">
+      <div class="reply-heading"><strong>Responder a esta conversación</strong><span>Desde \${escapeHtml(inbox?.email || "")}</span></div>
+      <button id="open-reply-composer" class="button button-primary" type="button" \${latest ? "" : "disabled"}>Responder <span>↗</span></button>
+    </div>
   `;
 
   $("#back-to-list")?.addEventListener("click", () => {
     elements.appShell.classList.remove("show-message-mobile");
   });
 
-  $("#reply-form")?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!latest) return;
-    const form = event.currentTarget;
-    const body = new FormData(form);
-    const text = String(body.get("body") || "").trim();
-    const errorNode = $("#reply-error");
-    const button = form.querySelector('button[type="submit"]');
-    if (!text) return;
-    button.disabled = true;
-    button.textContent = "Enviando…";
-
-    try {
-      await api(
-        "/api/inboxes/" + inbox.key + "/threads/" + thread.id + "/reply/" + latest.id,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            text,
-            replyAll: body.get("replyAll") === "on"
-          })
-        }
-      );
-      showToast("Respuesta enviada.");
-      await openThread(thread.id);
-      await refreshThreads();
-    } catch (error) {
-      errorNode.textContent = error.message;
-      button.disabled = false;
-      button.textContent = "Enviar respuesta ↗";
-    }
+  $("#open-reply-composer")?.addEventListener("click", () => {
+    if (latest) openReplyComposer(inbox, thread, latest);
   });
 
   elements.appShell.classList.add("show-message-mobile");
@@ -541,35 +513,96 @@ async function saveSignatureSettings(event) {
   }
 }
 
-function openCompose() {
-  state.activeDraftId = null;
-  state.originalDraftText = "";
-  elements.composeFrom.disabled = false;
-  $("#compose-title").textContent = "Redactar correo";
-  $("#compose-save").hidden = true;
-  elements.composeFrom.value = state.activeInbox;
-  $("#compose-to").value = "";
-  $("#compose-subject").value = "";
-  $("#compose-body").value = "";
-  $("#compose-error").textContent = "";
-  elements.composeModal.classList.remove("hidden");
-  window.setTimeout(() => $("#compose-to").focus(), 50);
-}
-
-function closeCompose() {
-  elements.composeModal.classList.add("hidden");
-  elements.composeFrom.disabled = false;
+function stripSignatureFromHtml(value) {
+  const holder = document.createElement("div");
+  holder.innerHTML = String(value || "");
+  holder.querySelectorAll('[data-renovah2o-signature="true"]').forEach((node) => node.remove());
+  return holder.innerHTML.trim();
 }
 
 function plainTextFromHtml(value) {
   const holder = document.createElement("div");
   holder.innerHTML = String(value || "");
-  return holder.textContent || holder.innerText || "";
+  holder.querySelectorAll("br").forEach((node) => node.replaceWith(document.createTextNode("\n")));
+  holder.querySelectorAll("p,div,li,tr").forEach((node) => node.insertAdjacentText("beforeend", "\n"));
+  return (holder.textContent || "")
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 function draftHtmlFromText(value) {
-  const body = escapeHtml(value).replace(/\n/g, "<br>");
-  return '<div style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7">' + body + '</div>';
+  const body = escapeHtml(value).replace(/\r?\n/g, "<br>");
+  return body ? "<p>" + body + "</p>" : "<p><br></p>";
+}
+
+function setComposeEditor(bodyHtml = "") {
+  const body = stripSignatureFromHtml(bodyHtml) || "<p><br></p>";
+  const signature = state.signature.enabled && state.signature.html
+    ? '<div class="compose-signature" data-renovah2o-signature="true" contenteditable="false" style="margin-top:24px;padding-top:16px">' + state.signature.html + "</div>"
+    : "";
+  elements.composeBody.innerHTML =
+    '<div class="compose-body-content" data-email-body contenteditable="true" style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7;min-height:120px;outline:none;overflow-wrap:anywhere">' +
+    body + "</div>" + signature;
+}
+
+function getComposeContent() {
+  const bodyNode = elements.composeBody.querySelector("[data-email-body]");
+  if (!bodyNode) return { text: "", html: "" };
+  const html = bodyNode.innerHTML.trim();
+  return {
+    text: plainTextFromHtml(html),
+    html: '<div data-renova-body="true" style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7">' + html + "</div>"
+  };
+}
+
+function configureComposeMode(mode) {
+  const isReply = mode === "reply";
+  elements.composeFromWrap.classList.toggle("hidden", isReply);
+  elements.composeToWrap.classList.toggle("hidden", isReply);
+  elements.composeSubjectWrap.classList.toggle("hidden", isReply);
+  elements.composeReplySummary.classList.toggle("hidden", !isReply);
+  elements.replyAllWrap.classList.toggle("hidden", !isReply);
+  $("#compose-save").hidden = !state.activeDraftId;
+  $("#compose-submit").innerHTML = isReply ? 'Enviar respuesta <span>↗</span>' : 'Enviar correo <span>↗</span>';
+}
+
+function openCompose() {
+  state.activeDraftId = null;
+  state.originalDraftText = "";
+  state.replyContext = null;
+  elements.composeFrom.disabled = false;
+  $("#compose-title").textContent = "Nuevo correo";
+  elements.composeFrom.value = state.activeInbox;
+  elements.composeTo.value = "";
+  elements.composeSubject.value = "";
+  $("#compose-error").textContent = "";
+  $("#compose-reply-all").checked = false;
+  configureComposeMode("new");
+  setComposeEditor("");
+  elements.composeModal.classList.remove("hidden");
+  window.setTimeout(() => elements.composeTo.focus(), 50);
+}
+
+function openReplyComposer(inbox, thread, latest) {
+  state.activeDraftId = null;
+  state.replyContext = { inboxKey: inbox.key, threadId: thread.id, emailId: latest.id };
+  elements.composeFrom.disabled = true;
+  $("#compose-title").textContent = "Responder correo";
+  elements.composeReplySummary.textContent = "Desde: " + inbox.email + "   ·   Para: " + String(latest.from || "").trim();
+  $("#compose-error").textContent = "";
+  $("#compose-reply-all").checked = false;
+  configureComposeMode("reply");
+  setComposeEditor("");
+  elements.composeModal.classList.remove("hidden");
+  window.setTimeout(() => elements.composeBody.querySelector("[data-email-body]")?.focus(), 50);
+}
+
+function closeCompose() {
+  elements.composeModal.classList.add("hidden");
+  elements.composeFrom.disabled = false;
+  state.replyContext = null;
 }
 
 async function openDraft(draftId) {
@@ -577,17 +610,20 @@ async function openDraft(draftId) {
   const result = await api("/api/inboxes/" + key + "/drafts/" + encodeURIComponent(draftId));
   const draft = result.data || result;
   state.activeDraftId = draft.id || draftId;
-  state.originalDraftText = String(draft.text || plainTextFromHtml(draft.html) || "");
+  state.replyContext = null;
+  const bodyHtml = stripSignatureFromHtml(draft.html || draftHtmlFromText(draft.text || ""));
+  state.originalDraftText = String(draft.text || plainTextFromHtml(bodyHtml) || "");
   elements.composeFrom.value = key;
   elements.composeFrom.disabled = true;
   $("#compose-title").textContent = "Borrador de correo";
-  $("#compose-to").value = Array.isArray(draft.to) ? draft.to.join(", ") : (draft.to || "");
-  $("#compose-subject").value = draft.subject || "";
-  $("#compose-body").value = state.originalDraftText;
+  elements.composeTo.value = Array.isArray(draft.to) ? draft.to.join(", ") : (draft.to || "");
+  elements.composeSubject.value = draft.subject || "";
   $("#compose-error").textContent = "";
+  configureComposeMode("new");
   $("#compose-save").hidden = false;
+  setComposeEditor(bodyHtml);
   elements.composeModal.classList.remove("hidden");
-  window.setTimeout(() => $("#compose-to").focus(), 50);
+  window.setTimeout(() => elements.composeBody.querySelector("[data-email-body]")?.focus(), 50);
 }
 
 async function openDraftFromLocation() {
@@ -620,60 +656,78 @@ async function openDraftFromLocation() {
 
 async function saveCurrentDraft(showMessage = true) {
   if (!state.activeDraftId) return;
-  const to = $("#compose-to").value.trim();
-  const subject = $("#compose-subject").value.trim();
-  const text = $("#compose-body").value.trim();
-  if (!to || !subject || !text) throw new Error("Completa destinatario, asunto y mensaje.");
-  const update = { to: to.split(",").map((value) => value.trim()).filter(Boolean), subject };
-  if (text !== state.originalDraftText) {
-    update.text = text;
-    update.html = draftHtmlFromText(text);
-  }
+  const to = elements.composeTo.value.trim();
+  const subject = elements.composeSubject.value.trim();
+  const content = getComposeContent();
+  if (!to || !subject || !content.text) throw new Error("Completa destinatario, asunto y mensaje.");
+  const update = {
+    to: to.split(",").map((value) => value.trim()).filter(Boolean),
+    subject,
+    text: content.text,
+    html: content.html
+  };
   await api("/api/inboxes/" + state.activeInbox + "/drafts/" + state.activeDraftId, {
     method: "PATCH",
     body: JSON.stringify(update)
   });
-  state.originalDraftText = text;
+  state.originalDraftText = content.text;
   if (showMessage) showToast("Borrador guardado.");
   await refreshThreads();
 }
 
 async function submitCompose(event) {
   event.preventDefault();
-  const form = new FormData(elements.composeForm);
-  const key = state.activeInbox;
-  const button = elements.composeForm.querySelector('button[type="submit"]');
-  const payload = {
-    to: String(form.get("to") || "").trim(),
-    subject: String(form.get("subject") || "").trim(),
-    text: String(form.get("body") || "").trim()
-  };
+  const button = $("#compose-submit");
+  const content = getComposeContent();
+  const replyContext = state.replyContext;
+  const key = replyContext ? replyContext.inboxKey : (state.activeDraftId ? state.activeInbox : elements.composeFrom.value);
+  const to = elements.composeTo.value.trim();
+  const subject = elements.composeSubject.value.trim();
+
+  $("#compose-error").textContent = "";
+  if (!content.text) {
+    $("#compose-error").textContent = "Escribe el contenido del mensaje antes de enviarlo.";
+    return;
+  }
+  if (!replyContext && (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))) {
+    $("#compose-error").textContent = "Indica una dirección de correo válida.";
+    return;
+  }
+  if (!replyContext && !subject) {
+    $("#compose-error").textContent = "Escribe el asunto del correo.";
+    return;
+  }
 
   button.disabled = true;
   button.textContent = "Enviando…";
-  $("#compose-error").textContent = "";
-
   try {
-    if (state.activeDraftId) {
-      await saveCurrentDraft(false);
-      await api("/api/inboxes/" + key + "/drafts/" + state.activeDraftId + "/send", {
+    if (replyContext) {
+      await api("/api/inboxes/" + key + "/threads/" + replyContext.threadId + "/reply/" + replyContext.emailId, {
         method: "POST",
-        body: "{}"
+        body: JSON.stringify({ text: content.text, html: content.html, replyAll: $("#compose-reply-all").checked })
       });
+      const threadId = replyContext.threadId;
+      closeCompose();
+      showToast("Respuesta enviada.");
+      await openThread(threadId);
+      await refreshThreads();
+    } else if (state.activeDraftId) {
+      await saveCurrentDraft(false);
+      await api("/api/inboxes/" + key + "/drafts/" + state.activeDraftId + "/send", { method: "POST", body: "{}" });
       state.activeDraftId = null;
       closeCompose();
       state.folder = "sent";
-      document.querySelectorAll(".folder-button").forEach((item) => {
-        item.classList.toggle("active", item.dataset.folder === "sent");
-      });
+      document.querySelectorAll(".folder-button").forEach((item) => item.classList.toggle("active", item.dataset.folder === "sent"));
       elements.listTitle.textContent = folderTitle("sent");
+      state.activeInbox = key;
       showToast("Correo enviado desde " + (activeInbox()?.email || key) + ".");
       await refreshThreads();
     } else {
       await api("/api/inboxes/" + key + "/send", {
         method: "POST",
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ to, subject, text: content.text, html: content.html })
       });
+      state.activeInbox = key;
       closeCompose();
       showToast("Correo enviado.");
       await refreshThreads();
@@ -682,7 +736,7 @@ async function submitCompose(event) {
     $("#compose-error").textContent = error.message;
   } finally {
     button.disabled = false;
-    button.textContent = "Enviar correo ↗";
+    button.innerHTML = replyContext ? 'Enviar respuesta <span>↗</span>' : 'Enviar correo <span>↗</span>';
   }
 }
 
@@ -705,6 +759,12 @@ async function startApp() {
   const result = await api("/api/inboxes");
   state.inboxes = result.data || [];
   renderInboxNav();
+  try {
+    const signatureResult = await api("/api/signature");
+    state.signature = signatureResult.data || state.signature;
+  } catch (error) {
+    console.error("No se pudo cargar la firma predeterminada:", error);
+  }
   await refreshThreads();
   await openDraftFromLocation();
 
@@ -789,6 +849,24 @@ elements.clearSearch.addEventListener("click", () => {
 });
 
 $("#refresh-button").addEventListener("click", refreshThreads);
+$("#compose-body").addEventListener("paste", (event) => {
+  event.preventDefault();
+  const plainText = event.clipboardData?.getData("text/plain") || "";
+  document.execCommand("insertText", false, plainText);
+});
+document.querySelectorAll("[data-editor-command]").forEach((button) => {
+  button.addEventListener("mousedown", (event) => event.preventDefault());
+  button.addEventListener("click", () => {
+    const command = button.dataset.editorCommand;
+    if (command === "createLink") {
+      const url = window.prompt("Dirección del enlace (URL):");
+      if (url && /^https?:\/\//i.test(url)) document.execCommand(command, false, url);
+      return;
+    }
+    document.execCommand(command, false);
+    elements.composeBody.querySelector("[data-email-body]")?.focus();
+  });
+});
 $("#signature-settings-button").addEventListener("click", openSignatureSettings);
 $("#signature-form").addEventListener("submit", saveSignatureSettings);
 elements.signatureHtml.addEventListener("input", renderSignaturePreview);
