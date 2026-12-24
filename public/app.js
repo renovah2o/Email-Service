@@ -544,7 +544,7 @@ function messageBody(message) {
 
 function fitEmailFrames() {
   elements.messagePane.querySelectorAll(".email-frame").forEach((frame) => {
-    let attached = false;
+    let measuredDoc = null;
 
     const measure = () => {
       try {
@@ -570,11 +570,10 @@ function fitEmailFrames() {
     };
 
     const attach = () => {
-      if (attached) return;
-      attached = true;
+      const doc = frame.contentDocument;
+      if (!doc || !doc.body || doc.URL !== "about:srcdoc" || doc === measuredDoc) return;
+      measuredDoc = doc;
       try {
-        const doc = frame.contentDocument;
-        if (!doc) return;
         if (typeof ResizeObserver !== "undefined") {
           const observer = new ResizeObserver(measure);
           if (doc.documentElement) observer.observe(doc.documentElement);
