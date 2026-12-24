@@ -262,9 +262,10 @@ button { cursor: pointer; }
 .danger-text { color: #b94b4b; }
 .conversation-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 26px 30px 21px; border-bottom: 1px solid #eee; }
 .conversation-heading h1 { margin: 0 0 8px; font-size: 21px; font-weight: 700; letter-spacing: -.045em; overflow-wrap: anywhere; }
-.conversation-account, .conversation-date { color: #999; font-size: 10px; }
+.conversation-account { color: #666; font-size: 11px; }
+.conversation-date { color: #999; font-size: 10px; }
 .conversation-date { flex: 0 0 auto; padding-top: 7px; }
-.messages { padding: 0 30px; }
+.messages { padding: 0 14px; }
 .email-message { padding: 22px 0 25px; border-bottom: 1px solid #eee; }
 .email-message-header { display: flex; align-items: center; gap: 10px; }
 .message-avatar { width: 35px; height: 35px; background: #f0f0f0; }
@@ -306,7 +307,7 @@ button { cursor: pointer; }
   .workspace { grid-template-columns: 205px minmax(280px, 330px) minmax(0, 1fr); }
   .sidebar { padding-right: 10px; padding-left: 10px; }
   .topbar { padding: 0 16px; }
-  .messages { padding: 0 22px; }
+  .messages { padding: 0 14px; }
   .conversation-heading { padding: 23px 22px 18px; }
   .reply-composer { margin-right: 22px; margin-left: 22px; }
 }
