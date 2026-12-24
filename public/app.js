@@ -29,7 +29,9 @@ const elements = {
   messagePane: $("#message-pane"),
   searchInput: $("#search-input"),
   clearSearch: $("#clear-search"),
-  composeModal: $("#compose-modal"),
+  composePage: $("#compose-page"),
+  composeSignatureWrap: $("#compose-signature-wrap"),
+  composeSignaturePreview: $("#compose-signature-preview"),
   composeForm: $("#compose-form"),
   composeFrom: $("#compose-from"),
   composeBody: $("#compose-body"),
@@ -503,6 +505,7 @@ async function saveSignatureSettings(event) {
       })
     });
     state.signature = result.data || result;
+    renderComposeSignaturePreview();
     elements.signatureModal.classList.add("hidden");
     showToast("Firma guardada. Se aplicará automáticamente al enviar.");
   } catch (error) {
@@ -537,14 +540,40 @@ function draftHtmlFromText(value) {
   return body ? "<p>" + body + "</p>" : "<p><br></p>";
 }
 
+function composeSignatureDocument(html) {
+  const csp = '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src https: data:; style-src &#39;unsafe-inline&#39;; font-src data:; form-action &#39;none&#39;; base-uri &#39;none&#39;">';
+  const style = "<style>html,body{margin:0;padding:0;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}a{color:inherit}</style>";
+  return "<!doctype html><html><head><meta charset=\"utf-8\">" + csp + style + "</head><body>" + html + "</body></html>";
+}
+
+function resizeComposeSignaturePreview() {
+  const frame = elements.composeSignaturePreview;
+  if (!frame) return;
+  try {
+    const doc = frame.contentDocument;
+    if (!doc) return;
+    const height = Math.max(doc.documentElement?.scrollHeight || 0, doc.body?.scrollHeight || 0, doc.documentElement?.offsetHeight || 0, doc.body?.offsetHeight || 0);
+    if (height) frame.style.height = Math.max(260, height + 12) + "px";
+    doc.querySelectorAll("img").forEach((img) => { if (!img.complete) img.addEventListener("load", resizeComposeSignaturePreview, { once: true }); });
+  } catch { frame.style.height = "440px"; }
+}
+
+function renderComposeSignaturePreview() {
+  const frame = elements.composeSignaturePreview;
+  const wrap = elements.composeSignatureWrap;
+  if (!frame || !wrap) return;
+  const html = state.signature?.enabled !== false ? String(state.signature?.html || "") : "";
+  wrap.classList.toggle("hidden", !html);
+  if (!html) { frame.removeAttribute("srcdoc"); return; }
+  frame.style.height = "440px";
+  frame.onload = () => window.requestAnimationFrame(resizeComposeSignaturePreview);
+  frame.srcdoc = composeSignatureDocument(html);
+}
+
 function setComposeEditor(bodyHtml = "") {
   const body = stripSignatureFromHtml(bodyHtml) || "<p><br></p>";
-  const signature = state.signature.enabled && state.signature.html
-    ? '<div class="compose-signature" data-renovah2o-signature="true" contenteditable="false" style="margin-top:24px;padding-top:16px">' + state.signature.html + "</div>"
-    : "";
-  elements.composeBody.innerHTML =
-    '<div class="compose-body-content" data-email-body contenteditable="true" style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7;min-height:120px;outline:none;overflow-wrap:anywhere">' +
-    body + "</div>" + signature;
+  elements.composeBody.innerHTML = '<div class="compose-body-content" data-email-body contenteditable="true" style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7;min-height:220px;outline:none;overflow-wrap:anywhere">' + body + "</div>";
+  renderComposeSignaturePreview();
 }
 
 function getComposeContent() {
@@ -555,6 +584,11 @@ function getComposeContent() {
     text: plainTextFromHtml(html),
     html: '<div data-renova-body="true" style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:14px;line-height:1.7">' + html + "</div>"
   };
+}
+
+function openComposePage() {
+  elements.composePage.classList.remove("hidden");
+  document.body.classList.add("composing");
 }
 
 function configureComposeMode(mode) {
@@ -581,7 +615,7 @@ function openCompose() {
   $("#compose-reply-all").checked = false;
   configureComposeMode("new");
   setComposeEditor("");
-  elements.composeModal.classList.remove("hidden");
+  openComposePage();
   window.setTimeout(() => elements.composeTo.focus(), 50);
 }
 
@@ -595,12 +629,13 @@ function openReplyComposer(inbox, thread, latest) {
   $("#compose-reply-all").checked = false;
   configureComposeMode("reply");
   setComposeEditor("");
-  elements.composeModal.classList.remove("hidden");
+  openComposePage();
   window.setTimeout(() => elements.composeBody.querySelector("[data-email-body]")?.focus(), 50);
 }
 
 function closeCompose() {
-  elements.composeModal.classList.add("hidden");
+  elements.composePage.classList.add("hidden");
+  document.body.classList.remove("composing");
   elements.composeFrom.disabled = false;
   state.replyContext = null;
 }
@@ -622,7 +657,7 @@ async function openDraft(draftId) {
   configureComposeMode("new");
   $("#compose-save").hidden = false;
   setComposeEditor(bodyHtml);
-  elements.composeModal.classList.remove("hidden");
+  openComposePage();
   window.setTimeout(() => elements.composeBody.querySelector("[data-email-body]")?.focus(), 50);
 }
 
@@ -849,11 +884,55 @@ elements.clearSearch.addEventListener("click", () => {
 });
 
 $("#refresh-button").addEventListener("click", refreshThreads);
+function sanitizePastedHtml(value) {
+  const template = document.createElement("template");
+  template.innerHTML = String(value || "");
+  const allowedTags = new Set(["A","B","STRONG","I","EM","U","S","P","DIV","SPAN","BR","HR","UL","OL","LI","BLOCKQUOTE","H1","H2","H3","H4","H5","H6","TABLE","THEAD","TBODY","TFOOT","TR","TD","TH","IMG"]);
+  const allowedAttributes = new Set(["style","href","src","alt","title","width","height","colspan","rowspan","border","cellpadding","cellspacing","align","valign","bgcolor","class","dir"]);
+  const clean = (node) => {
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      if (node.nodeType === Node.COMMENT_NODE) node.remove();
+      return;
+    }
+    if (["SCRIPT","STYLE","IFRAME","OBJECT","EMBED","SVG","MATH"].includes(node.tagName)) {
+      node.remove();
+      return;
+    }
+    if (!allowedTags.has(node.tagName)) {
+      const parent = node.parentNode;
+      if (!parent) return;
+      while (node.firstChild) parent.insertBefore(node.firstChild, node);
+      node.remove();
+      return;
+    }
+    [...node.attributes].forEach((attribute) => {
+      const name = attribute.name.toLowerCase();
+      const value = attribute.value.trim();
+      if (name.startsWith("on") || !allowedAttributes.has(name)) {
+        node.removeAttribute(attribute.name);
+      } else if ((name === "href" || name === "src") && !/^(https?:|mailto:|tel:|data:image\/(?:png|gif|jpe?g|webp);base64,)/i.test(value)) {
+        node.removeAttribute(attribute.name);
+      } else if (name === "style" && /(url\s*\(|expression\s*\(|javascript:|@import|behavior\s*:)/i.test(value)) {
+        node.removeAttribute(attribute.name);
+      }
+    });
+    [...node.childNodes].forEach(clean);
+  };
+  [...template.content.childNodes].forEach(clean);
+  return template.innerHTML;
+}
+
 $("#compose-body").addEventListener("paste", (event) => {
   event.preventDefault();
+  const html = event.clipboardData?.getData("text/html") || "";
+  if (html) {
+    document.execCommand("insertHTML", false, sanitizePastedHtml(html));
+    return;
+  }
   const plainText = event.clipboardData?.getData("text/plain") || "";
   document.execCommand("insertText", false, plainText);
 });
+
 document.querySelectorAll("[data-editor-command]").forEach((button) => {
   button.addEventListener("mousedown", (event) => event.preventDefault());
   button.addEventListener("click", () => {
