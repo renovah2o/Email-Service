@@ -5,12 +5,17 @@
   "compatibility_date": "2026-11-19",
   "workers_dev": true,
   "routes": [
-    { "pattern": "mail.renovah2o.com", "custom_domain": true }
+    {
+      "pattern": "mail.renovah2o.com",
+      "custom_domain": true
+    }
   ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
   "vars": {
     "GMAIL_FORWARD": "renovah2o@gmail.com",
@@ -20,5 +25,11 @@
   },
   "observability": {
     "enabled": true
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "MAIL_SETTINGS",
+      "id": "cc6f885daa2f4e7588a589786c8da715"
+    }
+  ]
 }
