@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#111111">
   <title>RenovaH2O Mail</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=20261224-mobile-inbox-v1">
-  <script src="/app.js?v=20261224-mobile-inbox-v1" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=20261224-mobile-inbox-folders-v1">
+  <script src="/app.js?v=20261224-mobile-inbox-folders-v1" defer></script>
 </head>
 <body>
   <div id="login-screen" class="login-screen">
@@ -38,7 +38,10 @@
       </div>
       <div id="mobile-inbox-menu" class="mobile-inbox-menu hidden">
         <p class="sidebar-label">CUENTAS</p>
-        <nav id="mobile-inbox-nav" class="inbox-nav" aria-label="Seleccionar bandeja"></nav>
+        <nav id="mobile-inbox-nav" class="inbox-nav" aria-label="Seleccionar cuenta de correo"></nav>
+        <div class="mobile-menu-divider"></div>
+        <p class="sidebar-label">CARPETAS</p>
+        <nav id="mobile-folder-nav" class="folder-nav mobile-folder-nav" aria-label="Carpetas de la cuenta activa"></nav>
       </div>
       <div class="topbar-actions">
         <span id="connection-status" class="connection-status"><i></i> Conectado</span>
