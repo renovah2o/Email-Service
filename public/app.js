@@ -266,6 +266,7 @@ function setFolder(folder) {
 }
 
 function renderEmptyMessage() {
+  stopEmailFrameFits();
   elements.messagePane.innerHTML = `
     <div class="empty-message">
       <div class="empty-icon">✉</div>
@@ -544,7 +545,15 @@ function messageBody(message) {
   return '<div class="plain-message">' + escapeHtml(message.text || "Este mensaje no contiene texto visible.") + '</div>';
 }
 
+let emailFrameFitCleanups = [];
+
+function stopEmailFrameFits() {
+  emailFrameFitCleanups.forEach((cleanup) => cleanup());
+  emailFrameFitCleanups = [];
+}
+
 function fitEmailFrames() {
+  stopEmailFrameFits();
   elements.messagePane.querySelectorAll(".email-frame").forEach((frame) => {
     let measuredDoc = null;
     let scheduled = false;
@@ -575,16 +584,14 @@ function fitEmailFrames() {
 
         if (zoom < 1) body.style.zoom = String(zoom);
 
-        // scrollHeight remains in pre-zoom CSS pixels in some browsers.
-        // Convert the layout height by the applied zoom and prefer the rendered body box.
-        const layoutHeight = Math.max(
-          body.scrollHeight || 0,
-          root.scrollHeight || 0,
-          body.offsetHeight || 0,
-          root.offsetHeight || 0
+        // Use the rendered body bottom plus its scrollable content, both after zoom.
+        const bodyRect = body.getBoundingClientRect();
+        const renderedHeight = Math.max(
+          bodyRect.bottom || 0,
+          (body.scrollHeight || 0) * zoom,
+          (body.offsetHeight || 0) * zoom
         );
-        const renderedBodyHeight = body.getBoundingClientRect().height || 0;
-        const height = Math.ceil(Math.max(renderedBodyHeight, layoutHeight * zoom));
+        const height = Math.ceil(renderedHeight);
         const nextHeight = Math.min(Math.max(height, 150), 24000);
         const currentHeight = Math.round(frame.getBoundingClientRect().height || 0);
         if (Math.abs(nextHeight - currentHeight) > 2) {
@@ -626,10 +633,15 @@ function fitEmailFrames() {
             scheduleMeasure();
           });
           observer.observe(frame);
+          emailFrameFitCleanups.push(() => observer.disconnect());
         }
 
         window.addEventListener("resize", scheduleMeasure, { passive: true });
         window.addEventListener("orientationchange", scheduleMeasure, { passive: true });
+        emailFrameFitCleanups.push(() => {
+          window.removeEventListener("resize", scheduleMeasure);
+          window.removeEventListener("orientationchange", scheduleMeasure);
+        });
         scheduleMeasure();
       } catch {
         // The sandbox remains isolated; measurement is best-effort only.
