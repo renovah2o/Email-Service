@@ -41,6 +41,9 @@
         <button id="refresh-button" class="icon-button" type="button" title="Actualizar" aria-label="Actualizar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>
         </button>
+        <button id="signature-settings-button" class="icon-button" type="button" title="Configurar firma" aria-label="Configurar firma">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.4.8l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.4-.8l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.7l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.4-.8l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.4.8l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.7Z"/></svg>
+        </button>
         <button id="compose-button" class="button button-primary" type="button">Redactar <span>＋</span></button>
         <button id="logout-button" class="icon-button" type="button" title="Cerrar sesión" aria-label="Cerrar sesión">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 4v16"/></svg>
@@ -128,11 +131,43 @@
         <input id="compose-subject" name="subject" type="text" maxlength="2000" required>
         <label for="compose-body">Mensaje</label>
         <textarea id="compose-body" name="body" rows="10" required></textarea>
+        <p class="muted small-text">La firma configurada se agregará automáticamente al enviar.</p>
         <p id="compose-error" class="form-error" role="alert"></p>
         <div class="compose-actions">
           <span class="muted small-text">El mensaje saldrá desde la dirección seleccionada.</span>
           <button id="compose-save" class="button" type="button" hidden>Guardar borrador</button>
           <button class="button button-primary" type="submit">Enviar correo <span>↗</span></button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+
+  <div id="signature-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="signature-title">
+    <div class="modal-backdrop" data-close-signature></div>
+    <section class="compose-card signature-card">
+      <header class="compose-header">
+        <div>
+          <p class="eyebrow">CONFIGURACIÓN DEL CORREO</p>
+          <h2 id="signature-title">Firma de correo</h2>
+        </div>
+        <button class="icon-button" type="button" data-close-signature aria-label="Cerrar">×</button>
+      </header>
+      <form id="signature-form">
+        <label class="signature-toggle" for="signature-enabled">
+          <input id="signature-enabled" type="checkbox" checked>
+          <span><strong>Agregar automáticamente a todos los correos</strong><small>Mensajes nuevos, respuestas y borradores enviados desde cualquiera de las bandejas.</small></span>
+        </label>
+        <label for="signature-html">Firma en HTML</label>
+        <textarea id="signature-html" rows="12" spellcheck="false" placeholder="Pega aquí el código HTML de tu firma"></textarea>
+        <div class="signature-preview-wrap">
+          <div class="signature-preview-heading">Vista previa</div>
+          <iframe id="signature-preview" title="Vista previa de la firma" sandbox=""></iframe>
+        </div>
+        <p id="signature-error" class="form-error" role="alert"></p>
+        <div class="compose-actions">
+          <span class="muted small-text">Los cambios se guardan para las tres cuentas de RenovaH2O.</span>
+          <button class="button button-primary" type="submit">Guardar firma</button>
         </div>
       </form>
     </section>
