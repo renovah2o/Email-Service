@@ -257,7 +257,7 @@ function appendSignatureToMessage(textValue, htmlValue, config) {
 
   const markerLine = String(config.text || "").split(/\r?\n/).find((line) => line.trim())?.trim() || "";
   const alreadyInHtml = html.includes('data-renovah2o-signature="true"');
-  const alreadyInText = markerLine && text.includes(markerLine);
+  const alreadyInText = Boolean(config.text) && text.trimEnd().endsWith(String(config.text).trim());
 
   if (!alreadyInHtml && config.html) {
     html += '<div data-renovah2o-signature="true" style="margin-top:24px;padding-top:16px">' + config.html + "</div>";
