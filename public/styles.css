@@ -344,3 +344,20 @@ button { cursor: pointer; }
   .compose-actions .button { width: 100%; }
   .toast { right: 12px; bottom: 12px; }
 }
+
+.signature-card { width: min(100%, 760px); }
+.signature-card form { padding-top: 10px; }
+.signature-toggle { display:flex; align-items:flex-start; gap:11px; margin:8px 0 18px; padding:13px 14px; border:1px solid #e6e6e6; border-radius:9px; background:#fafafa; cursor:pointer; }
+.signature-toggle input { width:17px; height:17px; flex:0 0 auto; margin:2px 0 0; accent-color:var(--accent); }
+.signature-toggle span { display:grid; gap:5px; }
+.signature-toggle strong { color:#222; font-size:12px; }
+.signature-toggle small { color:#777; font-size:11px; line-height:1.5; }
+#signature-html { min-height:230px; resize:vertical; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; line-height:1.5; }
+.signature-preview-wrap { margin-top:16px; border:1px solid #e7e7e7; border-radius:10px; overflow:hidden; background:#fff; }
+.signature-preview-heading { padding:10px 13px; border-bottom:1px solid #e7e7e7; color:#777; font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+#signature-preview { display:block; width:100%; height:330px; border:0; background:#fff; }
+@media (max-width:680px) {
+  #signature-settings-button { width:32px; height:32px; }
+  .signature-card { max-height:94vh; padding:17px; }
+  #signature-preview { height:260px; }
+}
