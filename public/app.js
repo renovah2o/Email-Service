@@ -607,6 +607,7 @@ function renderThread(detail) {
     <div class="message-toolbar">
       <button id="back-to-list" class="icon-button mobile-only" type="button" aria-label="Volver">←</button>
       <div class="message-actions">
+        <button id="open-reply-composer" class="text-action reply-action" type="button" ${latest ? '' : 'disabled'}>Responder <span aria-hidden="true">↗</span></button>
         <button class="text-action" data-action="archive" type="button">Archivar</button>
         <button class="text-action" data-action="spam" type="button">Marcar spam</button>
         <button class="text-action danger-text" data-action="trash" type="button">Eliminar</button>
@@ -643,10 +644,6 @@ function renderThread(detail) {
           </div>
         </details>
       `).join("")}
-    </div>
-    <div class="reply-composer">
-      <div class="reply-heading"><strong>Responder a esta conversación</strong><span>Desde ${escapeHtml(inbox?.email || "")}</span></div>
-      <button id="open-reply-composer" class="button button-primary" type="button" ${latest ? "" : "disabled"}>Responder <span>↗</span></button>
     </div>
   `;
 
