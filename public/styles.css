@@ -312,6 +312,40 @@ button { cursor: pointer; }
 .mobile-only { display: none; }
 .message-loading { padding-top: 120px; }
 
+/* Desktop reading mode: hide navigation panes and use the full workspace for the email. */
+@media (min-width: 681px) {
+  .app-shell.show-message-mobile .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell.show-message-mobile .sidebar,
+  .app-shell.show-message-mobile #thread-list-pane {
+    display: none;
+  }
+  .app-shell.show-message-mobile .message-pane {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 68px);
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .app-shell.show-message-mobile .message-toolbar {
+    justify-content: space-between;
+    padding-right: 25px;
+    padding-left: 18px;
+  }
+  .app-shell.show-message-mobile .message-toolbar .mobile-only {
+    display: inline-grid;
+  }
+  .app-shell.show-message-mobile .messages {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+  .app-shell.show-message-mobile .conversation-heading {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+}
+
 @media (max-width: 900px) {
   .workspace { grid-template-columns: 205px minmax(280px, 330px) minmax(0, 1fr); }
   .sidebar { padding-right: 10px; padding-left: 10px; }
