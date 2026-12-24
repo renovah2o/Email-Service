@@ -788,19 +788,27 @@ export default {
         console.error("No se pudo leer el estado idempotente del correo", {
           mailboxKey, error: String(error?.message || error)
         });
+        // Do not forward either copy when we cannot tell whether Gmail was
+        // already delivered during a previous SMTP attempt.
+        throw new Error("No se pudo consultar el estado de entrega; se solicita reintento seguro.");
       }
     }
+    state.receivedAt = state.receivedAt || new Date().toISOString();
 
+    let statePersistenceReliable = true;
     const persistState = async () => {
-      if (!stateKey) return;
+      if (!stateKey) return true;
       try {
         await env.MAIL_SETTINGS.put(stateKey, JSON.stringify(state), {
           expirationTtl: 7 * 24 * 60 * 60
         });
+        return true;
       } catch (error) {
+        statePersistenceReliable = false;
         console.error("No se pudo guardar el estado idempotente del correo", {
           mailboxKey, error: String(error?.message || error)
         });
+        return false;
       }
     };
 
@@ -988,10 +996,10 @@ export default {
       // the next invocation will skip any destination already confirmed as delivered.
       // Permanent Resend destination configuration errors are alerted and acknowledged,
       // because retrying them cannot repair the destination configuration.
-      if (messageId && !gmailDelivered) {
+      if (messageId && statePersistenceReliable && !gmailDelivered) {
         throw new Error("No se pudo entregar la copia de correo a Gmail: " + state.gmail?.error);
       }
-      if (messageId && !resendDelivered && !isPermanentDestinationError(resendError)) {
+      if (messageId && statePersistenceReliable && !resendDelivered && !isPermanentDestinationError(resendError)) {
         throw new Error("No se pudo entregar la copia a Resend tras tres intentos: " + resendError);
       }
       return;
