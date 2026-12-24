@@ -601,3 +601,24 @@ body.composing { overflow:hidden; }
   overflow: hidden;
 }
 
+
+
+/* Expanded desktop reader: shrink the shell to the actual email content. */
+@media (min-width: 681px) {
+  .app-shell.show-message-mobile {
+    min-height: 0;
+    height: auto;
+  }
+  .app-shell.show-message-mobile .workspace {
+    flex: 0 0 auto;
+    min-height: 0;
+    height: auto;
+    align-items: start;
+  }
+  .app-shell.show-message-mobile .message-pane {
+    height: auto !important;
+    min-height: 0;
+    overflow: visible;
+    align-self: start;
+  }
+}
