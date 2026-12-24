@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#111111">
   <title>RenovaH2O Mail</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=20261224-inline-signature-v2">
-  <script src="/app.js?v=20261224-inline-signature-v2" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=20261224-cc-bcc-v1">
+  <script src="/app.js?v=20261224-cc-bcc-v1" defer></script>
 </head>
 <body>
   <div id="login-screen" class="login-screen">
@@ -142,7 +142,18 @@
             </div>
             <div id="compose-to-wrap">
               <label for="compose-to">Para</label>
-              <input id="compose-to" name="to" type="email" placeholder="cliente@correo.com" autocomplete="email">
+              <input id="compose-to" name="to" type="text" inputmode="email" placeholder="cliente@correo.com" autocomplete="off">
+              <button id="compose-recipient-toggle" class="compose-recipient-toggle" type="button" aria-expanded="false" aria-controls="compose-extra-recipient-fields">Agregar CC y BCC</button>
+              <div id="compose-extra-recipient-fields" class="compose-extra-recipient-fields hidden">
+                <div>
+                  <label for="compose-cc">CC</label>
+                  <input id="compose-cc" name="cc" type="text" inputmode="email" placeholder="copia@correo.com" autocomplete="off">
+                </div>
+                <div>
+                  <label for="compose-bcc">BCC</label>
+                  <input id="compose-bcc" name="bcc" type="text" inputmode="email" placeholder="copia oculta@correo.com" autocomplete="off">
+                </div>
+              </div>
             </div>
             <div id="compose-subject-wrap">
               <label for="compose-subject">Asunto</label>
