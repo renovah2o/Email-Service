@@ -469,7 +469,8 @@ function emailDocument(html) {
   // styles, typography, table widths and line-height take precedence.
   const defaults = parsed.createElement("style");
   defaults.textContent = [
-    ":where(html,body){min-height:100%;}",
+    // Prevent a 100%-height body from growing the iframe every time it is measured.
+    ":where(html,body){min-height:0 !important;height:auto !important;}",
     ":where(body){margin:0;overflow-wrap:anywhere;}",
     ":where(img){max-width:100%;height:auto;}"
   ].join("");
@@ -484,7 +485,7 @@ function emailDocument(html) {
     const head = parsed.createElement("head");
     parsed.documentElement.insertBefore(head, parsed.body || null);
   }
-  parsed.head.prepend(csp, referrer, defaults);
+  parsed.head.append(csp, referrer, defaults);
   return "<!doctype html>\n" + parsed.documentElement.outerHTML;
 }
 
@@ -553,11 +554,16 @@ function fitEmailFrames() {
         const root = doc.documentElement;
         const height = Math.ceil(Math.max(
           body?.scrollHeight || 0,
-          body?.offsetHeight || 0,
           root?.scrollHeight || 0,
+          body?.offsetHeight || 0,
           root?.offsetHeight || 0
         ));
-        if (height > 0) frame.style.height = Math.min(Math.max(height + 8, 150), 24000) + "px";
+        const nextHeight = Math.min(Math.max(height, 150), 24000);
+        const currentHeight = Math.round(frame.getBoundingClientRect().height || 0);
+        // Only resize when content really differs; do not add pixels on each observer pass.
+        if (Math.abs(nextHeight - currentHeight) > 2) {
+          frame.style.height = nextHeight + "px";
+        }
       } catch {
         // Keep the minimum height if the browser does not expose the frame.
       }
