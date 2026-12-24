@@ -575,13 +575,16 @@ function fitEmailFrames() {
 
         if (zoom < 1) body.style.zoom = String(zoom);
 
-        // Measure height only after the final width scale has been applied.
-        const height = Math.ceil(Math.max(
+        // scrollHeight remains in pre-zoom CSS pixels in some browsers.
+        // Convert the layout height by the applied zoom and prefer the rendered body box.
+        const layoutHeight = Math.max(
           body.scrollHeight || 0,
           root.scrollHeight || 0,
           body.offsetHeight || 0,
           root.offsetHeight || 0
-        ));
+        );
+        const renderedBodyHeight = body.getBoundingClientRect().height || 0;
+        const height = Math.ceil(Math.max(renderedBodyHeight, layoutHeight * zoom));
         const nextHeight = Math.min(Math.max(height, 150), 24000);
         const currentHeight = Math.round(frame.getBoundingClientRect().height || 0);
         if (Math.abs(nextHeight - currentHeight) > 2) {
