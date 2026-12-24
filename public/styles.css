@@ -250,7 +250,7 @@ button { cursor: pointer; }
 .list-empty-icon { display: block; margin-bottom: 13px; color: #c2c2c2; font-size: 28px; }
 .loading-state { padding: 34px 18px; color: #999; font-size: 12px; text-align: center; }
 
-.message-pane { min-width: 0; height: calc(100vh - 68px); overflow-y: auto; background: #fff; }
+.message-pane { width: 100%; min-width: 0; height: calc(100vh - 68px); overflow-y: auto; background: #fff; }
 .empty-message { max-width: 390px; margin: 0 auto; padding: 170px 26px 30px; color: #888; text-align: center; }
 .empty-icon { width: 60px; height: 60px; display: grid; place-items: center; margin: 0 auto 20px; border: 1px solid #e8e8e8; border-radius: 20px; color: #999; font-size: 27px; }
 .empty-message h2 { margin: 0; color: #333; font-size: 17px; letter-spacing: -.03em; }
@@ -270,14 +270,14 @@ button { cursor: pointer; }
 .conversation-account { color: #666; font-size: 11px; }
 .conversation-date { color: #999; font-size: 10px; }
 .conversation-date { flex: 0 0 auto; padding-top: 7px; }
-.messages { padding: 0 14px; }
-.email-message { padding: 0; border-bottom: 1px solid #eee; }
+.messages { width: 100%; min-width: 0; padding: 0 14px; }
+.email-message { width: 100%; min-width: 0; padding: 0; border-bottom: 1px solid #eee; }
 .email-message-summary { min-height: 70px; padding: 17px 0; cursor: pointer; list-style: none; }
 .email-message-summary::-webkit-details-marker { display: none; }
 .email-message-summary::marker { content: ""; }
 .email-message-summary:hover { background: #fafafa; }
 .email-message[open] .message-snippet { display: none; }
-.email-message-content { padding: 0 0 25px 45px; }
+.email-message-content { width: 100%; min-width: 0; padding: 0 0 25px 45px; }
 .email-message-header { display: flex; align-items: center; gap: 10px; }
 .message-avatar { width: 35px; height: 35px; background: #f0f0f0; }
 .email-sender { min-width: 0; flex: 1; display: grid; gap: 3px; }
@@ -285,7 +285,7 @@ button { cursor: pointer; }
 .email-sender span { overflow: hidden; color: #999; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .email-message-header time { flex: 0 0 auto; color: #999; font-size: 10px; }
 .email-recipients { margin: 0 0 14px; color: #999; font-size: 10px; }
-.email-body { margin-left: 0; color: #333; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.email-body { width: 100%; min-width: 0; margin-left: 0; color: #333; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 .email-frame { width: 100%; min-height: 150px; border: 0; background: #fff; }
 .plain-message { white-space: pre-wrap; overflow-wrap: anywhere; }
 .attachments { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0 0 45px; }
@@ -379,10 +379,15 @@ button { cursor: pointer; }
   .conversation-heading { display: block; padding: 22px 17px 16px; }
   .conversation-heading h1 { font-size: 19px; }
   .conversation-date { display: block; padding-top: 10px; }
-  .messages { padding: 0 17px; }
-  .email-message { padding: 18px 0 20px; }
+  .message-pane { width: 100%; min-width: 0; overflow-x: hidden; }
+  .messages { width: 100%; min-width: 0; padding: 0 10px; }
+  .email-message { width: 100%; min-width: 0; padding: 18px 0 20px; }
+  .email-message-content { width: 100%; min-width: 0; padding: 0 0 20px; }
+  .email-body { width: 100%; min-width: 0; margin: 0; overflow-x: hidden; }
+  .email-frame { width: 100%; max-width: 100%; min-width: 0; }
   .email-message-header time { max-width: 110px; white-space: normal; text-align: right; }
-  .email-recipients, .email-body { margin-left: 0; }
+  .email-recipients { margin-left: 0; }
+  .attachments { margin-left: 0; }
   .reply-composer { margin: 18px 12px 24px; padding: 13px; }
   .reply-heading { display: grid; gap: 4px; }
   .empty-message { padding-top: 130px; }
@@ -594,6 +599,8 @@ body.composing { overflow:hidden; }
 .email-frame {
   display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 150px;
   height: 150px;
   border: 0;
