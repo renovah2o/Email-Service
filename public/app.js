@@ -469,7 +469,7 @@ function emailDocument(html) {
   const defaults = parsed.createElement("style");
   defaults.textContent = [
     ":where(html,body){min-height:100%;}",
-    ":where(body){margin:18px;overflow-wrap:anywhere;}",
+    ":where(body){margin:0;overflow-wrap:anywhere;}",
     ":where(img){max-width:100%;height:auto;}"
   ].join("");
   const csp = parsed.createElement("meta");
@@ -609,7 +609,7 @@ function renderThread(detail) {
     <div class="conversation-heading">
       <div class="conversation-title-wrap">
         <h1>${escapeHtml(subject)}</h1>
-        <span class="conversation-account">${escapeHtml(inbox?.email || "")}</span>
+        <span class="conversation-account">Buzón: ${escapeHtml(inbox?.email || "")} · ${messages.length} ${messages.length === 1 ? "mensaje" : "mensajes"}</span>
       </div>
       <span class="conversation-date">${escapeHtml(formatFullDate(thread.received_at || latest?.received_at))}</span>
     </div>
