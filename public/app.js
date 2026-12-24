@@ -23,6 +23,9 @@ const elements = {
   loginPassword: $("#login-password"),
   loginError: $("#login-error"),
   inboxNav: $("#inbox-nav"),
+  mobileInboxNav: $("#mobile-inbox-nav"),
+  mobileInboxMenu: $("#mobile-inbox-menu"),
+  mobileInboxButton: $("#mobile-inbox-button"),
   threadList: $("#thread-list"),
   listTitle: $("#list-title"),
   threadTotal: $("#thread-total"),
@@ -185,7 +188,7 @@ function activeInbox() {
 }
 
 function renderInboxNav() {
-  elements.inboxNav.innerHTML = state.inboxes.map((inbox) => {
+  const inboxItems = state.inboxes.map((inbox) => {
     const active = inbox.key === state.activeInbox;
     const initialsText = inbox.email.split("@")[0].slice(0, 2).toUpperCase();
     return `
@@ -199,6 +202,9 @@ function renderInboxNav() {
       </button>
     `;
   }).join("");
+
+  elements.inboxNav.innerHTML = inboxItems;
+  if (elements.mobileInboxNav) elements.mobileInboxNav.innerHTML = inboxItems;
 
   elements.composeFrom.innerHTML = state.inboxes.map((inbox) =>
     `<option value="${escapeHtml(inbox.key)}">${escapeHtml(inbox.email)}</option>`
@@ -884,8 +890,7 @@ elements.loginForm.addEventListener("submit", async (event) => {
   }
 });
 
-elements.inboxNav.addEventListener("click", async (event) => {
-  const button = event.target.closest("[data-inbox]");
+async function selectInbox(button) {
   if (!button) return;
   state.activeInbox = button.dataset.inbox;
   state.selectedThreadId = null;
@@ -894,9 +899,39 @@ elements.inboxNav.addEventListener("click", async (event) => {
   elements.searchInput.value = "";
   elements.clearSearch.classList.add("hidden");
   renderInboxNav();
+  elements.mobileInboxMenu?.classList.add("hidden");
+  elements.mobileInboxButton?.setAttribute("aria-expanded", "false");
   renderEmptyMessage();
   await refreshThreads();
   elements.appShell.classList.remove("show-message-mobile");
+}
+
+elements.inboxNav.addEventListener("click", (event) => {
+  selectInbox(event.target.closest("[data-inbox]"));
+});
+
+elements.mobileInboxNav?.addEventListener("click", (event) => {
+  selectInbox(event.target.closest("[data-inbox]"));
+});
+
+elements.mobileInboxButton?.addEventListener("click", () => {
+  const isOpen = !elements.mobileInboxMenu.classList.contains("hidden");
+  elements.mobileInboxMenu.classList.toggle("hidden", isOpen);
+  elements.mobileInboxButton.setAttribute("aria-expanded", String(!isOpen));
+});
+
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".brand") && !event.target.closest("#mobile-inbox-menu")) {
+    elements.mobileInboxMenu?.classList.add("hidden");
+    elements.mobileInboxButton?.setAttribute("aria-expanded", "false");
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    elements.mobileInboxMenu?.classList.add("hidden");
+    elements.mobileInboxButton?.setAttribute("aria-expanded", "false");
+  }
 });
 
 document.querySelectorAll(".folder-button").forEach((button) => {
