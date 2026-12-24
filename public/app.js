@@ -714,6 +714,7 @@ async function updateThread(action) {
     showToast(action === "trash" ? "Mensaje eliminado." : "Conversación actualizada.");
     state.selectedThreadId = null;
     state.selectedThread = null;
+    elements.appShell.classList.remove("show-message-mobile");
     renderEmptyMessage();
     await refreshThreads();
   } catch (error) {
